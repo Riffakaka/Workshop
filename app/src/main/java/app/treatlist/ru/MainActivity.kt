@@ -235,7 +235,7 @@ private fun WorkshopApp() {
     val muted = if (isDark) Color(0xFFA99CC8) else Color(0xFF74658D)
     MaterialTheme(colorScheme = if (isDark) darkColorScheme(primary=Purple,background=bg,surface=card,onSurface=fg,onBackground=fg) else lightColorScheme(primary=Color(0xFF9225C9),background=bg,surface=card,onSurface=fg,onBackground=fg)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if(isDark) Color(0xFF1A0B35) else Color(0xFFF2E3FF),bg,bg)))) {
-            Column(Modifier.fillMaxSize().padding(horizontal=17.dp)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=16.dp),verticalAlignment=Alignment.CenterVertically) {
                     Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(Color(0xFF7022A5),Color(0xFF24105B))),RoundedCornerShape(12.dp)),Alignment.Center) { Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFFA6FAFF)) }
@@ -245,11 +245,24 @@ private fun WorkshopApp() {
                     Surface(color=card,shape=RoundedCornerShape(24.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF57418E))) { Row(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.MonetizationOn,null,tint=Purple,modifier=Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("${data.coins}",fontWeight=FontWeight.Bold,color=Purple) } }
                 }
                 if (notice.isNotBlank()) Text(notice,color=if(isDark) Color(0xFFE8C5FF) else Color(0xFF57236F),fontSize=12.sp,modifier=Modifier.fillMaxWidth().padding(bottom=10.dp))
-                Row(Modifier.fillMaxWidth().padding(bottom=20.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                    listOf("Задачи" to Icons.Default.Checklist,"Магазин" to Icons.Default.CardGiftcard,"Инвентарь" to Icons.Default.Backpack,"История" to Icons.Default.History).forEach { (label,icon) ->
-                        val selected = tab==label
-                        Surface(modifier=Modifier.weight(1f).height(46.dp).clickable { tab=label },shape=RoundedCornerShape(13.dp),color=if(selected) Color(0xFF47206E) else card,border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Color(0xFFD94CF4) else Color(0xFF392568))) {
-                            Row(horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) { Icon(icon,null,tint=if(selected) Color.White else muted,modifier=Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text(label,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(selected) Color.White else muted,maxLines=1) }
+                Column(Modifier.fillMaxWidth().padding(bottom=18.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    listOf("Задачи" to Icons.Default.Checklist,"Магазин" to Icons.Default.CardGiftcard,"Инвентарь" to Icons.Default.Backpack,"История" to Icons.Default.History).chunked(2).forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            rowItems.forEach { (label,icon) ->
+                                val selected = tab == label
+                                Surface(
+                                    modifier=Modifier.weight(1f).height(66.dp).clickable { tab=label },
+                                    shape=RoundedCornerShape(15.dp),
+                                    color=if(selected) Color(0xFF47206E) else card,
+                                    border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Color(0xFFD94CF4) else Color(0xFF392568))
+                                ) {
+                                    Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
+                                        Icon(icon,null,tint=if(selected) Color.White else muted,modifier=Modifier.size(22.dp))
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(label,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(selected) Color.White else muted,maxLines=1)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
