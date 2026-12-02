@@ -593,11 +593,7 @@ private fun PixelChoice(
     var whenLabel by remember(existing?.id){mutableStateOf(existing?.whenLabel?:"В любое время")};var date by remember(existing?.id){mutableStateOf(existing?.date)};var repeat by remember(existing?.id){mutableStateOf(existing?.repeat?:"Никогда")};var interval by remember(existing?.id){mutableStateOf((existing?.intervalDays?:2).toString())};var times by remember(existing?.id){mutableStateOf((existing?.timesPerDay?:1).toString())};var reminder by remember(existing?.id){mutableStateOf(existing?.reminder?:false)};var reminderTime by remember(existing?.id){mutableStateOf(existing?.reminderTime?:"09:00")}
     AlertDialog(
         shape=RoundedCornerShape(0.dp),
-        colors=AlertDialogDefaults.colors(
-            containerColor=Color(0xFF081525),
-            titleContentColor=NeonCyan,
-            textContentColor=Color(0xFFE4F2FF)
-        ),onDismissRequest=onCancel,title={Text(if(existing==null)"Новая задача" else "Редактировать задачу")},text={Column(Modifier.fillMaxWidth().heightIn(max=570.dp).verticalScroll(rememberScrollState()).padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),onDismissRequest=onCancel,title={Text(if(existing==null)"Новая задача" else "Редактировать задачу")},text={Column(Modifier.fillMaxWidth().heightIn(max=570.dp).verticalScroll(rememberScrollState()).padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Что нужно сделать?",fontWeight=FontWeight.SemiBold);OutlinedTextField(title,{title=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Например, прочитать главу")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
         Text("Награда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("5","10","25","Своя").forEach{PixelChoice(selected=worth==it,text=if(it=="Своя")"Своя" else "$it монет",onClick={worth=it})}}
         if(worth=="Своя") OutlinedTextField(custom,{custom=it.filter(Char::isDigit)},label={Text("Количество монет")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
@@ -620,11 +616,7 @@ private fun PixelChoice(
 
     AlertDialog(
         shape=RoundedCornerShape(0.dp),
-        colors=AlertDialogDefaults.colors(
-            containerColor=Color(0xFF081525),
-            titleContentColor=NeonCyan,
-            textContentColor=Color(0xFFE4F2FF)
-        ),
+        containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),
         onDismissRequest=onCancel,
         title={Text(if(existing==null)"Новая награда" else "Редактировать награду")},
         text={
