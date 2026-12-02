@@ -292,7 +292,7 @@ private fun WorkshopApp() {
                     verticalAlignment=Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(42.dp).pixelPanel(Color(0xFF17102F)),
+                        Modifier.size(42.dp).infoTileSurface(Color(0xFF17102F), Color(0xFF32E3EB)),
                         contentAlignment=Alignment.Center
                     ) {
                         Icon(Icons.Default.AutoAwesome,null,tint=NeonCyan,modifier=Modifier.size(25.dp))
@@ -311,7 +311,7 @@ private fun WorkshopApp() {
                         )
                     }
                     Row(
-                        Modifier.pixelPanel(Color(0xFF101B35)).padding(horizontal=11.dp,vertical=9.dp),
+                        Modifier.infoTileSurface(Color(0xFF101B35), Color(0xFF32E3EB)).padding(horizontal=11.dp,vertical=9.dp),
                         verticalAlignment=Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.MonetizationOn,null,tint=NeonCyan,modifier=Modifier.size(18.dp))
@@ -339,7 +339,7 @@ private fun WorkshopApp() {
                                 Box(
                                     Modifier.weight(1f)
                                         .height(70.dp)
-                                        .pixelPanel(if (selected) Color(0xFF102C46) else card)
+                                        .sectionFrame(selected)
                                         .clickable { tab = label },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -392,52 +392,117 @@ private fun WorkshopApp() {
         editingReward=null
     },{rewardDialog=false;editingReward=null})
     buyingReward?.let { reward ->
+        var purchaseQty by remember(reward.id) { mutableStateOf(1) }
+        val affordable = if (reward.price > 0) data.coins / reward.price else 0
+        val remainingLimit = reward.limit?.let {
+            (it - reward.bought).coerceAtLeast(0)
+        } ?: Int.MAX_VALUE
+        val maxQty = minOf(affordable, remainingLimit)
+        val safeMax = maxQty.coerceAtLeast(1)
+        val qty = purchaseQty.coerceIn(1, safeMax)
+        val totalCost = reward.price * qty
+
         AlertDialog(
             onDismissRequest = { buyingReward = null },
             title = { Text("Получить награду?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(reward.title, fontWeight = FontWeight.Bold, color = Purple)
-                    Text("Стоимость: ${reward.price} монет")
-                    Text("После подтверждения монеты будут списаны.")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        reward.title,
+                        fontWeight = FontWeight.Bold,
+                        color = Purple
+                    )
+                    Text("Цена за штуку: ${reward.price} монет")
+                    if (maxQty > 1) {
+                        Text(
+                            "$qty шт.",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeonCyan
+                        )
+                        Slider(
+                            value = qty.toFloat(),
+                            onValueChange = {
+                                purchaseQty = it.toInt().coerceIn(1, maxQty)
+                            },
+                            valueRange = 1f..maxQty.toFloat(),
+                            steps = 0
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("1 шт.", fontSize = 11.sp, color = Color.Gray)
+                            Text("$maxQty шт.", fontSize = 11.sp, color = Color.Gray)
+                        }
+                    } else {
+                        Text(
+                            if (maxQty == 1) "Количество: 1 шт."
+                            else "Недостаточно монет или товар закончился",
+                            color = if (maxQty == 1) NeonCyan else Color(0xFFFF729D)
+                        )
+                    }
+                    HorizontalDivider()
+                    Text("Общая стоимость: $totalCost монет")
+                    Text("Останется: ${data.coins - totalCost} монет")
+                    if (reward.limit != null) {
+                        Text("Остаток лимита: $remainingLimit шт.")
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val canBuy = data.coins >= reward.price &&
-                        (reward.limit == null || reward.bought < reward.limit)
-                    if (canBuy) {
-                        val now = System.currentTimeMillis()
-                        update(data.copy(
-                            coins = data.coins - reward.price,
-                            rewards = data.rewards.map {
-                                if (it.id == reward.id) it.copy(bought = it.bought + 1) else it
-                            },
-                            owned = listOf(
-                                OwnedItem(
-                                    rewardId = reward.id,
-                                    title = reward.title,
-                                    boughtAt = now,
-                                    useEnabled = reward.useEnabled
-                                ),
-                                *data.owned.toTypedArray()
-                            ),
-                            history = listOf(
-                                HistoryItem(
-                                    text = reward.title,
-                                    amount = reward.price,
-                                    date = now,
-                                    kind = "spent"
-                                ),
-                                *data.history.toTypedArray()
-                            )
-                        ))
+                TextButton(
+                    enabled = maxQty > 0,
+                    onClick = {
+                        val currentAffordable =
+                            if (reward.price > 0) data.coins / reward.price else 0
+                        val currentLimit = reward.limit?.let {
+                            (it - reward.bought).coerceAtLeast(0)
+                        } ?: Int.MAX_VALUE
+                        val actualQty = minOf(qty, currentAffordable, currentLimit)
+
+                        if (actualQty > 0) {
+                            val now = System.currentTimeMillis()
+                            val cost = reward.price * actualQty
+
+                            update(data.copy(
+                                coins = data.coins - cost,
+                                rewards = data.rewards.map {
+                                    if (it.id == reward.id) {
+                                        it.copy(bought = it.bought + actualQty)
+                                    } else it
+                                },
+                                owned = List(actualQty) {
+                                    OwnedItem(
+                                        rewardId = reward.id,
+                                        title = reward.title,
+                                        boughtAt = now,
+                                        useEnabled = reward.useEnabled
+                                    )
+                                } + data.owned,
+                                history = listOf(
+                                    HistoryItem(
+                                        text = if (actualQty > 1) {
+                                            "${reward.title} × $actualQty"
+                                        } else reward.title,
+                                        amount = cost,
+                                        date = now,
+                                        kind = "spent"
+                                    ),
+                                    *data.history.toTypedArray()
+                                )
+                            ))
+                        }
+                        buyingReward = null
                     }
-                    buyingReward = null
-                }) { Text("Получить") }
+                ) {
+                    Text(if (maxQty > 0) "Получить · $totalCost" else "Недоступно")
+                }
             },
             dismissButton = {
-                TextButton(onClick = { buyingReward = null }) { Text("Отмена") }
+                TextButton(onClick = { buyingReward = null }) {
+                    Text("Отмена")
+                }
             }
         )
     }
@@ -473,119 +538,355 @@ private fun WorkshopApp() {
     using?.let { stack -> AlertDialog(onDismissRequest={using=null},title={Text("Использовать награду")},text={Column { Text(stack.first().title); Text("$useQty из ${stack.size}",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(stack.size>1) Slider(value=useQty.toFloat(),onValueChange={useQty=it.toInt().coerceIn(1,stack.size)},valueRange=1f..stack.size.toFloat(),steps=(stack.size-2).coerceAtLeast(0)) }},confirmButton={TextButton(onClick={val chosen=stack.take(useQty);val ids=chosen.map{it.id}.toSet();val now=System.currentTimeMillis();update(data.copy(owned=data.owned.map{if(it.id in ids)it.copy(usedAt=now) else it},history=listOf(HistoryItem(text=chosen.first().title,amount=useQty,date=now,kind="used"),*data.history.toTypedArray())));using=null}){Text("Использовать $useQty")}},dismissButton={TextButton(onClick={using=null}){Text("Отмена")}}) }
 }
 
-private fun Modifier.pixelBackdrop(): Modifier = this
-    .background(DarkBg)
+private fun Modifier.pixelBackdrop(): Modifier =
+    this
+        .background(Color(0xFF000105))
+        .drawBehind {
+            val u = 1.dp.toPx()
+            val cellW = 47f * u
+            val cellH = 31f * u
+            val cols = (size.width / cellW).toInt() + 2
+            val rows = (size.height / cellH).toInt() + 2
+
+            val deep = Color(0xFF01040B)
+            val dim = Color(0xFF040D16)
+
+            // Короткие нерегулярные полоски вместо сплошной сетки.
+            for (row in 0 until rows) {
+                for (col in 0 until cols) {
+                    val seed = (col * 73 + row * 137 + col * row * 19) and 0x7FFFFFFF
+
+                    // Не каждая ячейка содержит рисунок.
+                    if (seed % 5 == 0 || seed % 7 == 0) {
+                        val x = col * cellW + ((seed * 3) % 17) * u
+                        val y = row * cellH + ((seed * 7) % 21) * u
+                        val length = (3 + seed % 10) * u
+                        val color = if (seed % 2 == 0) dim else deep
+
+                        drawLine(
+                            color = color,
+                            start = Offset(x, y),
+                            end = Offset(x + length, y),
+                            strokeWidth = (0.8f + (seed % 3) * 0.25f) * u
+                        )
+
+                        // Иногда рядом появляется ещё один короткий фрагмент.
+                        if (seed % 3 == 0) {
+                            val secondX = x + (2 + seed % 5) * u
+                            val secondY = y + (2 + seed % 4) * u
+                            drawLine(
+                                color = deep,
+                                start = Offset(secondX, secondY),
+                                end = Offset(secondX + (2 + seed % 6) * u, secondY),
+                                strokeWidth = 0.8f * u
+                            )
+                        }
+                    }
+
+                    // Редкие короткие вертикальные штрихи.
+                    if (seed % 11 == 0) {
+                        val x = col * cellW + ((seed * 5) % 29) * u
+                        val y = row * cellH + ((seed * 2) % 17) * u
+                        drawLine(
+                            color = deep,
+                            start = Offset(x, y),
+                            end = Offset(x, y + (2 + seed % 5) * u),
+                            strokeWidth = 0.8f * u
+                        )
+                    }
+                }
+            }
+        }
+
+private fun Modifier.infoTileSurface(
+    fill: Color,
+    accent: Color
+): Modifier = this
+    .background(fill)
     .drawBehind {
         val u = 1.dp.toPx()
+        drawLine(
+            accent.copy(alpha = 0.75f),
+            Offset(0f, 0f),
+            Offset(size.width, 0f),
+            1.4f * u
+        )
+        drawLine(
+            accent.copy(alpha = 0.22f),
+            Offset(0f, size.height - u),
+            Offset(size.width, size.height - u),
+            u
+        )
+    }
+
+private fun Modifier.choiceSurface(selected: Boolean): Modifier =
+    this
+        .background(
+            if (selected) Color(0xFF211039) else Color(0xFF080D18)
+        )
+        .drawBehind {
+            val u = 1.dp.toPx()
+            val accent = if (selected) Color(0xFF574CE8) else Color(0xFF172638)
+            val bright = if (selected) Color(0xFF32E3EB) else Color(0xFF0C1B2A)
+
+            drawLine(accent, Offset(0f, 0f), Offset(size.width, 0f), u)
+            drawLine(
+                bright.copy(alpha = if (selected) 0.9f else 0.45f),
+                Offset(0f, size.height - u),
+                Offset(size.width, size.height - u),
+                u
+            )
+
+            if (selected) {
+                drawLine(accent, Offset(0f, 0f), Offset(0f, size.height), u)
+                drawLine(
+                    accent,
+                    Offset(size.width - u, 0f),
+                    Offset(size.width - u, size.height),
+                    u
+                )
+            }
+        }
+
+private fun Modifier.fragmentButtonSurface(enabled: Boolean = true): Modifier =
+    this.drawBehind {
+        val u = 1.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val main = if (enabled) Color(0xFFC91DD1) else Color(0xFF49304F)
+        val dark = if (enabled) Color(0xFF480C66) else Color(0xFF24182B)
+
+        // Уходящие в глубину квадраты слева и справа.
+        val unit = (h * 0.38f).coerceAtLeast(5f * u)
+        for (i in 3 downTo 1) {
+            val side = unit * (1f - i * 0.13f)
+            val shift = (i * 3.5f) * u
+            val shade = dark.copy(alpha = 0.35f + (3 - i) * 0.16f)
+
+            drawRect(
+                shade,
+                topLeft = Offset(shift, (h - side) / 2f),
+                size = androidx.compose.ui.geometry.Size(side, side)
+            )
+            drawRect(
+                shade,
+                topLeft = Offset(w - side - shift, (h - side) / 2f),
+                size = androidx.compose.ui.geometry.Size(side, side)
+            )
+        }
+
+        // Основная поверхность.
+        val inset = unit * 0.42f
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(Color(0xFF10243D), DarkBg, Color(0xFF030711))
+                listOf(main.copy(alpha = 0.88f), main, Color(0xFF9E16B0))
+            ),
+            topLeft = Offset(inset, 0f),
+            size = androidx.compose.ui.geometry.Size(
+                (w - inset * 2f).coerceAtLeast(0f), h
             )
         )
 
-        var y = 0f
-        while (y < size.height) {
-            drawLine(
-                color = NeonCyan.copy(alpha = 0.035f),
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 0.7f * u
-            )
-            y += 7f * u
-        }
-
-        // Разветвлённые дорожки микросхем по всему фону.
-        var x = 18f * u
-        while (x < size.width) {
-            val heightUnits = (size.height / u).toInt().coerceAtLeast(100)
-            val baseY = (24 + ((x / u).toInt() * 37 % (heightUnits - 48))).toFloat() * u
-            val len = (18 + ((x / u).toInt() % 5) * 7).toFloat() * u
-            val trace = NeonViolet.copy(alpha = 0.105f)
-
-            drawLine(trace, Offset(x, baseY), Offset(x + len, baseY), 1.1f * u)
-            drawLine(trace, Offset(x + len, baseY), Offset(x + len, baseY + 15f * u), 1.1f * u)
-            drawLine(
-                trace,
-                Offset(x + len, baseY + 15f * u),
-                Offset(x + len + 12f * u, baseY + 15f * u),
-                1.1f * u
-            )
-            drawCircle(
-                color = NeonCyan.copy(alpha = 0.14f),
-                radius = 2f * u,
-                center = Offset(x + len + 12f * u, baseY + 15f * u)
-            )
-
-            if ((x / u).toInt() % 2 == 0) {
-                drawLine(
-                    NeonCyan.copy(alpha = 0.075f),
-                    Offset(x + 9f * u, baseY),
-                    Offset(x + 9f * u, baseY - 12f * u),
-                    1f * u
-                )
-                drawCircle(
-                    NeonCyan.copy(alpha = 0.12f),
-                    radius = 1.7f * u,
-                    center = Offset(x + 9f * u, baseY - 12f * u)
-                )
-            }
-            x += 73f * u
-        }
+        // Короткие матричные фрагменты по краям.
+        val matrix = Color(0xFF480C66).copy(alpha = 0.8f)
+        drawLine(matrix, Offset(inset + 4f * u, 3f * u),
+            Offset(inset + 13f * u, 3f * u), 1.2f * u)
+        drawLine(matrix.copy(alpha = 0.55f), Offset(inset + 18f * u, 5f * u),
+            Offset(inset + 18f * u, 9f * u), 1f * u)
+        drawLine(matrix, Offset(w - inset - 15f * u, h - 3f * u),
+            Offset(w - inset - 5f * u, h - 3f * u), 1.2f * u)
     }
 
-private fun Modifier.pixelPanel(fill: Color = DarkCard): Modifier =
-    this.background(fill).drawBehind {
+private fun Modifier.sectionFrame(selected: Boolean): Modifier =
+    this
+        .background(Color(0xFF0C90FF))
+        .drawBehind {
+            val u = 1.dp.toPx()
+            val w = size.width
+            val h = size.height
+            val t = 2.5f * u
+
+            // Фиолетовая рамка с лёгким градиентом.
+            drawRect(
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color(0xFF574CE8),
+                        Color(0xFF8278FF),
+                        Color(0xFF574CE8)
+                    )
+                )
+            )
+
+            // Синяя внутренняя панель.
+            drawRect(
+                color = Color(0xFF0C90FF),
+                topLeft = Offset(t, t),
+                size = androidx.compose.ui.geometry.Size(
+                    (w - 2 * t).coerceAtLeast(0f),
+                    (h - 2 * t).coerceAtLeast(0f)
+                )
+            )
+
+            // Голубой край.
+            drawRect(
+                color = Color(0xFF1CADFC).copy(alpha = if (selected) 0.95f else 0.65f),
+                topLeft = Offset(t, t),
+                size = androidx.compose.ui.geometry.Size(
+                    (w - 2 * t).coerceAtLeast(0f),
+                    (h - 2 * t).coerceAtLeast(0f)
+                ),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8f * u)
+            )
+
+            // Короткие матричные следы — только возле рамки.
+            val traceA = Color(0xFF040D16).copy(alpha = 0.8f)
+            val traceB = Color(0xFF01040B).copy(alpha = 0.9f)
+
+            drawLine(traceA, Offset(5f * u, 0f), Offset(12f * u, 0f), 1f * u)
+            drawLine(traceB, Offset(15f * u, 1f * u), Offset(15f * u, 3f * u), 1f * u)
+            drawLine(traceB, Offset(w - 17f * u, h - 1f * u), Offset(w - 8f * u, h - 1f * u), 1f * u)
+            drawLine(traceA, Offset(w - 5f * u, h - 4f * u), Offset(w - 5f * u, h - 2f * u), 1f * u)
+        }
+
+private fun Modifier.metalGlitchPanel(
+    fill: Color = Color(0xFF000105)
+): Modifier = this
+    .background(fill)
+    .drawBehind {
+        val u = 1.dp.toPx()
         val w = size.width
         val h = size.height
-        val u = 1.dp.toPx()
-        val t = 3.2f * u
-        val cut = 13f * u
-        val inset = 6f * u
+        val t = 5f * u
 
-        val silver = Color(0xFFDCE8F5).copy(alpha = 0.88f)
-        val silverShade = Color(0xFF8299B7).copy(alpha = 0.72f)
-        val violet = NeonViolet.copy(alpha = 0.9f)
-        val cyan = NeonCyan.copy(alpha = 0.82f)
+        if (w > t * 8 && h > t * 8) {
+            val metal = Brush.verticalGradient(
+                listOf(
+                    Color(0xFFFFFFFF),
+                    Color(0xFF32E3EB),
+                    Color(0xFFB1FDFD),
+                    Color(0xFF0ECFEE),
+                    Color(0xFFFFFFFF)
+                )
+            )
 
-        // Сегментированная металлическая внешняя рамка.
-        drawLine(silver, Offset(cut, t), Offset(w * 0.38f, t), t)
-        drawLine(silverShade, Offset(w * 0.46f, t), Offset(w - cut, t), t)
-        drawLine(silver, Offset(w - cut, t), Offset(w - t, cut), t)
-        drawLine(silverShade, Offset(w - t, cut), Offset(w - t, h * 0.39f), t)
-        drawLine(silver, Offset(w - t, h * 0.53f), Offset(w - t, h - cut), t)
-        drawLine(silver, Offset(w - t, h - cut), Offset(w - cut, h - t), t)
-        drawLine(silverShade, Offset(w - cut, h - t), Offset(w * 0.62f, h - t), t)
-        drawLine(silver, Offset(w * 0.51f, h - t), Offset(cut, h - t), t)
-        drawLine(silver, Offset(cut, h - t), Offset(t, h - cut), t)
-        drawLine(silverShade, Offset(t, h - cut), Offset(t, h * 0.59f), t)
-        drawLine(silver, Offset(t, h * 0.43f), Offset(t, cut), t)
-        drawLine(silver, Offset(t, cut), Offset(cut, t), t)
+            // Цельная металлическая основа.
+            drawRect(metal)
 
-        // Внутренняя тонкая фиолетовая грань.
-        drawLine(violet, Offset(cut + inset, inset), Offset(w - cut - inset, inset), 1.5f * u)
-        drawLine(violet, Offset(w - inset, cut + inset), Offset(w - inset, h - cut - inset), 1.5f * u)
-        drawLine(violet, Offset(w - cut - inset, h - inset), Offset(cut + inset, h - inset), 1.5f * u)
-        drawLine(violet, Offset(inset, h - cut - inset), Offset(inset, cut + inset), 1.5f * u)
+            // Внутренняя поверхность.
+            drawRect(
+                color = fill,
+                topLeft = Offset(t, t),
+                size = androidx.compose.ui.geometry.Size(w - 2 * t, h - 2 * t)
+            )
 
-        // Декоративная схема в верхнем правом углу.
-        val px = w - 58f * u
-        val py = 13f * u
-        drawLine(violet, Offset(px, py), Offset(px + 19f * u, py), 1.5f * u)
-        drawLine(violet, Offset(px + 19f * u, py), Offset(px + 19f * u, py + 9f * u), 1.5f * u)
-        drawLine(violet, Offset(px + 19f * u, py + 9f * u), Offset(px + 34f * u, py + 9f * u), 1.5f * u)
-        drawCircle(cyan, 2.2f * u, Offset(px + 34f * u, py + 9f * u))
+            // Аккуратные смещённые фрагменты по периметру.
+            drawRect(
+                Color.White,
+                topLeft = Offset(w * 0.16f, 0f),
+                size = androidx.compose.ui.geometry.Size(w * 0.12f, 2f * u)
+            )
+            drawRect(
+                Color(0xFF32E3EB),
+                topLeft = Offset(w * 0.70f, 1f * u),
+                size = androidx.compose.ui.geometry.Size(w * 0.10f, 2f * u)
+            )
+            drawRect(
+                Color(0xFFB1FDFD),
+                topLeft = Offset(w - 2f * u, h * 0.28f),
+                size = androidx.compose.ui.geometry.Size(2f * u, h * 0.11f)
+            )
+            drawRect(
+                Color(0xFF0ECFEE),
+                topLeft = Offset(0f, h * 0.65f),
+                size = androidx.compose.ui.geometry.Size(2f * u, h * 0.12f)
+            )
+            drawRect(
+                Color.White,
+                topLeft = Offset(w * 0.42f, h - 2f * u),
+                size = androidx.compose.ui.geometry.Size(w * 0.14f, 2f * u)
+            )
 
-        // Ответный узор в нижнем левом углу.
-        val bx = 13f * u
-        val by = h - 14f * u
-        drawLine(violet, Offset(bx, by), Offset(bx + 16f * u, by), 1.5f * u)
-        drawLine(violet, Offset(bx + 16f * u, by), Offset(bx + 16f * u, by - 9f * u), 1.5f * u)
-        drawLine(violet, Offset(bx + 16f * u, by - 9f * u), Offset(bx + 29f * u, by - 9f * u), 1.5f * u)
-        drawCircle(cyan, 2.2f * u, Offset(bx + 29f * u, by - 9f * u))
+            val pink = Color(0xFFCF23DB)
+            val cyan = Color(0xFF45C5C8)
 
-        // Короткие световые насечки.
-        drawLine(silver, Offset(w - 30f * u, 5f * u), Offset(w - 17f * u, 5f * u), 2f * u)
-        drawLine(cyan, Offset(7f * u, h - 27f * u), Offset(7f * u, h - 16f * u), 2f * u)
+            // Внутренние цветные грани.
+            drawLine(
+                pink,
+                Offset(t + 5f * u, t + 1.5f * u),
+                Offset(w - t - 5f * u, t + 1.5f * u),
+                1.5f * u
+            )
+            drawLine(
+                cyan,
+                Offset(t + 5f * u, h - t - 1.5f * u),
+                Offset(w - t - 5f * u, h - t - 1.5f * u),
+                1.5f * u
+            )
+
+            // Четыре угла: линии становятся короче и прозрачнее к центру.
+            for (i in 0..2) {
+                val alpha = 0.42f - i * 0.12f
+                val offset = (8f + i * 5f) * u
+                val length = (23f - i * 5f) * u
+                val stroke = (2.6f - i * 0.65f) * u
+
+                // Верхний левый — розовый.
+                drawLine(
+                    pink.copy(alpha = alpha),
+                    Offset(t + offset, t + 5f * u + i * 3f * u),
+                    Offset(t + offset + length, t + 5f * u + i * 3f * u),
+                    stroke
+                )
+                drawLine(
+                    pink.copy(alpha = alpha * 0.8f),
+                    Offset(t + 5f * u + i * 3f * u, t + offset),
+                    Offset(t + 5f * u + i * 3f * u, t + offset + length),
+                    stroke
+                )
+
+                // Верхний правый — голубой.
+                drawLine(
+                    cyan.copy(alpha = alpha),
+                    Offset(w - t - offset, t + 5f * u + i * 3f * u),
+                    Offset(w - t - offset - length, t + 5f * u + i * 3f * u),
+                    stroke
+                )
+                drawLine(
+                    cyan.copy(alpha = alpha * 0.8f),
+                    Offset(w - t - 5f * u - i * 3f * u, t + offset),
+                    Offset(w - t - 5f * u - i * 3f * u, t + offset + length),
+                    stroke
+                )
+
+                // Нижний левый — голубой.
+                drawLine(
+                    cyan.copy(alpha = alpha),
+                    Offset(t + offset, h - t - 5f * u - i * 3f * u),
+                    Offset(t + offset + length, h - t - 5f * u - i * 3f * u),
+                    stroke
+                )
+                drawLine(
+                    cyan.copy(alpha = alpha * 0.8f),
+                    Offset(t + 5f * u + i * 3f * u, h - t - offset),
+                    Offset(t + 5f * u + i * 3f * u, h - t - offset - length),
+                    stroke
+                )
+
+                // Нижний правый — розовый.
+                drawLine(
+                    pink.copy(alpha = alpha),
+                    Offset(w - t - offset, h - t - 5f * u - i * 3f * u),
+                    Offset(w - t - offset - length, h - t - 5f * u - i * 3f * u),
+                    stroke
+                )
+                drawLine(
+                    pink.copy(alpha = alpha * 0.8f),
+                    Offset(w - t - 5f * u - i * 3f * u, h - t - offset),
+                    Offset(w - t - 5f * u - i * 3f * u, h - t - offset - length),
+                    stroke
+                )
+            }
+        }
     }
 
 @Composable
@@ -600,37 +901,32 @@ private fun ScreenHeader(title:String,subtitle:String,fg:Color,action:(@Composab
     }
 }
 @Composable
-private fun PrimaryButton(text:String,onClick:()->Unit,modifier:Modifier=Modifier) {
-    Box(modifier.pixelPanel(Color(0xFF241044)).padding(3.dp)) {
-        Button(
-            onClick=onClick,
-            colors=ButtonDefaults.buttonColors(containerColor=NeonViolet,contentColor=Color.White),
-            shape=RoundedCornerShape(0.dp),
-            contentPadding=PaddingValues(horizontal=16.dp,vertical=11.dp)
-        ) {
-            Icon(Icons.Default.Add,null,modifier=Modifier.size(19.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(text,fontSize=17.sp,fontWeight=FontWeight.Bold,fontFamily=HandjetFont)
-        }
+private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fragmentButtonSurface()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 17.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(Icons.Default.Add, null, modifier = Modifier.size(19.dp), tint = Color.White)
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = HandjetFont,
+            color = Color.White
+        )
     }
 }
-@Composable private fun EmptyState(icon:String,title:String,subtitle:String,fg:Color,card:Color) { Column(Modifier.fillMaxWidth().padding(vertical=30.dp).pixelPanel(card.copy(alpha=.88f)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text(icon,fontSize=36.sp);Spacer(Modifier.height(8.dp));Text(title,fontSize=20.sp,fontWeight=FontWeight.Bold,color=fg,fontFamily=HandjetFont);Text(subtitle,color=Color(0xFF9AB4C8),fontSize=15.sp,fontFamily=HandjetFont) } }
+
+@Composable private fun EmptyState(icon:String,title:String,subtitle:String,fg:Color,card:Color) { Column(Modifier.fillMaxWidth().padding(vertical=30.dp).metalGlitchPanel().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text(icon,fontSize=36.sp);Spacer(Modifier.height(8.dp));Text(title,fontSize=20.sp,fontWeight=FontWeight.Bold,color=fg,fontFamily=HandjetFont);Text(subtitle,color=Color(0xFF9AB4C8),fontSize=15.sp,fontFamily=HandjetFont) } }
 @Composable
 private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) {
-    Box(Modifier.fillMaxWidth().padding(bottom=9.dp).pixelPanel(card)) {
+    Box(Modifier.fillMaxWidth().padding(bottom=9.dp).metalGlitchPanel()) {
         Row(
-            Modifier.fillMaxWidth().padding(13.dp).drawBehind {
-                var y = 3f
-                while (y < size.height) {
-                    drawLine(
-                        NeonCyan.copy(alpha=0.025f),
-                        Offset(0f,y),
-                        Offset(size.width,y),
-                        1f
-                    )
-                    y += 5f
-                }
-            },
+            Modifier.fillMaxWidth().padding(13.dp),
             verticalAlignment=Alignment.CenterVertically,
             content=content
         )
@@ -640,7 +936,7 @@ private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) {
 @Composable
 private fun PixelActionButton(text:String,enabled:Boolean=true,onClick:()->Unit) {
     Box(
-        Modifier.pixelPanel(if(enabled) Color(0xFF12334A) else Color(0xFF202638))
+        Modifier.fragmentButtonSurface(enabled)
             .clickable(enabled=enabled,onClick=onClick)
             .padding(horizontal=11.dp,vertical=7.dp),
         contentAlignment=Alignment.Center
@@ -649,7 +945,7 @@ private fun PixelActionButton(text:String,enabled:Boolean=true,onClick:()->Unit)
             text,
             fontSize=14.sp,
             fontWeight=FontWeight.Bold,
-            color=if(enabled) NeonCyan else Color(0xFF8495A8),
+            color=Color.White,
             fontFamily=HandjetFont
         )
     }
@@ -755,7 +1051,7 @@ private fun taskMeta(t:TaskItem):String {
 }
 @Composable
 private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:Modifier) {
-    Box(modifier.height(76.dp).pixelPanel(card),contentAlignment=Alignment.Center) {
+    Box(modifier.height(76.dp).infoTileSurface(Color(0xFF050A13), Color(0xFF32E3EB)),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             Text(value,fontSize=25.sp,fontWeight=FontWeight.Bold,color=NeonCyan,fontFamily=HandjetFont)
             Text(label,fontSize=13.sp,color=fg,fontFamily=HandjetFont)
@@ -788,7 +1084,7 @@ private fun PixelChoice(
 ) {
     Box(
         Modifier
-            .pixelPanel(if(selected) Color(0xFF12334A) else Color(0xFF0B1728))
+            .choiceSurface(selected)
             .clickable(onClick=onClick)
             .padding(
                 horizontal=if(compact) 8.dp else 11.dp,
