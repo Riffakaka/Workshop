@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -169,6 +171,25 @@ private val DarkCard = Color(0xFF120D2D)
 private val Purple = Color(0xFFE879FF)
 private val LightBg = Color(0xFFF7F1FF)
 private val LightCard = Color(0xFFFFFAFF)
+private val HandjetFont = FontFamily(Font(R.font.handjet))
+private val PixelFont = FontFamily(Font(R.font.press_start_2p))
+private val WorkshopTypography = Typography().run { copy(
+    displayLarge = displayLarge.copy(fontFamily = HandjetFont),
+    displayMedium = displayMedium.copy(fontFamily = HandjetFont),
+    displaySmall = displaySmall.copy(fontFamily = HandjetFont),
+    headlineLarge = headlineLarge.copy(fontFamily = HandjetFont),
+    headlineMedium = headlineMedium.copy(fontFamily = HandjetFont),
+    headlineSmall = headlineSmall.copy(fontFamily = HandjetFont),
+    titleLarge = titleLarge.copy(fontFamily = HandjetFont),
+    titleMedium = titleMedium.copy(fontFamily = HandjetFont),
+    titleSmall = titleSmall.copy(fontFamily = HandjetFont),
+    bodyLarge = bodyLarge.copy(fontFamily = HandjetFont),
+    bodyMedium = bodyMedium.copy(fontFamily = HandjetFont),
+    bodySmall = bodySmall.copy(fontFamily = HandjetFont),
+    labelLarge = labelLarge.copy(fontFamily = HandjetFont),
+    labelMedium = labelMedium.copy(fontFamily = HandjetFont),
+    labelSmall = labelSmall.copy(fontFamily = HandjetFont)
+)}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -233,13 +254,13 @@ private fun WorkshopApp() {
     val card = if (isDark) DarkCard else LightCard
     val fg = if (isDark) Color(0xFFF3EFFF) else Color(0xFF24143C)
     val muted = if (isDark) Color(0xFFA99CC8) else Color(0xFF74658D)
-    MaterialTheme(colorScheme = if (isDark) darkColorScheme(primary=Purple,background=bg,surface=card,onSurface=fg,onBackground=fg) else lightColorScheme(primary=Color(0xFF9225C9),background=bg,surface=card,onSurface=fg,onBackground=fg)) {
+    MaterialTheme(colorScheme = if (isDark) darkColorScheme(primary=Purple,background=bg,surface=card,onSurface=fg,onBackground=fg) else lightColorScheme(primary=Color(0xFF9225C9),background=bg,surface=card,onSurface=fg,onBackground=fg), typography = WorkshopTypography) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if(isDark) Color(0xFF1A0B35) else Color(0xFFF2E3FF),bg,bg)))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=16.dp),verticalAlignment=Alignment.CenterVertically) {
                     Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(Color(0xFF7022A5),Color(0xFF24105B))),RoundedCornerShape(12.dp)),Alignment.Center) { Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFFA6FAFF)) }
-                        Spacer(Modifier.width(10.dp)); Text("Мастерская",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=fg)
+                        Spacer(Modifier.width(10.dp)); Text("Мастерская",fontFamily=PixelFont,fontSize=23.sp,fontWeight=FontWeight.ExtraBold,color=fg)
                     }
                     IconButton(onClick={dark=!dark;context.getSharedPreferences(PREFS,0).edit().putBoolean("dark",dark).apply()}) { Icon(if(dark) Icons.Default.LightMode else Icons.Default.DarkMode,null,tint=Color(0xFF8CF3FF)) }
                     Surface(color=card,shape=RoundedCornerShape(24.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF57418E))) { Row(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.MonetizationOn,null,tint=Purple,modifier=Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("${data.coins}",fontWeight=FontWeight.Bold,color=Purple) } }
