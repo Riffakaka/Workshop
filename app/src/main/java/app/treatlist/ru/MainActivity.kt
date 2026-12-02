@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -218,6 +219,8 @@ private fun WorkshopApp() {
     var completing by remember { mutableStateOf<TaskItem?>(null) }
     var completionQty by remember { mutableIntStateOf(1) }
     var deleting by remember { mutableStateOf<TaskItem?>(null) }
+    var buyingReward by remember { mutableStateOf<RewardItem?>(null) }
+    var removingReward by remember { mutableStateOf<RewardItem?>(null) }
     var using by remember { mutableStateOf<List<OwnedItem>?>(null) }
     var useQty by remember { mutableIntStateOf(1) }
     var search by remember { mutableStateOf("") }
@@ -366,7 +369,7 @@ private fun WorkshopApp() {
                     }
                 when(tab) {
                     "Задачи" -> TaskScreen(data,fg,muted,card,{ editing=null;taskDialog=true },{ completing=it;completionQty=1 },{ deleting=it },{ editing=it;taskDialog=true })
-                    "Магазин" -> ShopScreen(data,fg,muted,card,{editingReward=null;rewardDialog=true},{ r -> if(data.coins>=r.price && (r.limit==null || r.bought<r.limit)) { val now=System.currentTimeMillis(); update(data.copy(coins=data.coins-r.price,rewards=data.rewards.map{if(it.id==r.id)it.copy(bought=it.bought+1) else it},owned=listOf(OwnedItem(rewardId=r.id,title=r.title,boughtAt=now,useEnabled=r.useEnabled),*data.owned.toTypedArray()),history=listOf(HistoryItem(text=r.title,amount=r.price,date=now,kind="spent"),*data.history.toTypedArray()))) } },{ r -> update(data.copy(rewards=data.rewards.filterNot{it.id==r.id})) },{ r -> editingReward=r;rewardDialog=true })
+                    "Магазин" -> ShopScreen(data,fg,muted,card,{editingReward=null;rewardDialog=true},{ r -> buyingReward=r },{ r -> removingReward=r },{ r -> editingReward=r;rewardDialog=true })
                     "Инвентарь" -> InventoryScreen(data,fg,muted,card,{ stack -> using=stack;useQty=1 })
                     else -> HistoryScreen(data,fg,muted,card,search,{search=it},kind,{kind=it},period,{period=it})
                 }
@@ -393,6 +396,79 @@ private fun WorkshopApp() {
         rewardDialog=false
         editingReward=null
     },{rewardDialog=false;editingReward=null})
+    buyingReward?.let { reward ->
+        AlertDialog(
+            onDismissRequest = { buyingReward = null },
+            title = { Text("Получить награду?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(reward.title, fontWeight = FontWeight.Bold, color = Purple)
+                    Text("Стоимость: ${reward.price} монет")
+                    Text("После подтверждения монеты будут списаны.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val canBuy = data.coins >= reward.price &&
+                        (reward.limit == null || reward.bought < reward.limit)
+                    if (canBuy) {
+                        val now = System.currentTimeMillis()
+                        update(data.copy(
+                            coins = data.coins - reward.price,
+                            rewards = data.rewards.map {
+                                if (it.id == reward.id) it.copy(bought = it.bought + 1) else it
+                            },
+                            owned = listOf(
+                                OwnedItem(
+                                    rewardId = reward.id,
+                                    title = reward.title,
+                                    boughtAt = now,
+                                    useEnabled = reward.useEnabled
+                                ),
+                                *data.owned.toTypedArray()
+                            ),
+                            history = listOf(
+                                HistoryItem(
+                                    text = reward.title,
+                                    amount = reward.price,
+                                    date = now,
+                                    kind = "spent"
+                                ),
+                                *data.history.toTypedArray()
+                            )
+                        ))
+                    }
+                    buyingReward = null
+                }) { Text("Получить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { buyingReward = null }) { Text("Отмена") }
+            }
+        )
+    }
+
+    removingReward?.let { reward ->
+        AlertDialog(
+            onDismissRequest = { removingReward = null },
+            title = { Text("Удалить награду?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(reward.title, fontWeight = FontWeight.Bold, color = Purple)
+                    Text("Награда будет удалена из магазина. Уже полученные экземпляры в инвентаре не затрагиваются.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    update(data.copy(rewards = data.rewards.filterNot { it.id == reward.id }))
+                    removingReward = null
+                }) { Text("Да, удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { removingReward = null }) { Text("Отмена") }
+            }
+        )
+    }
+
     completing?.let { task ->
         val maxCount = if(task.repeat=="Никогда") 1 else max(1,task.timesPerDay)
         val remaining = max(1,maxCount-task.completedCount)
@@ -498,13 +574,49 @@ private fun PixelActionButton(text:String,enabled:Boolean=true,onClick:()->Unit)
     }
 }
 
+@Composable
+private fun MarqueeTitle(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight = FontWeight.Bold
+) {
+    val scroll = rememberScrollState()
+
+    LaunchedEffect(text) {
+        while (true) {
+            if (scroll.maxValue > 0) {
+                delay(900)
+                scroll.animateScrollTo(scroll.maxValue)
+                delay(1100)
+                scroll.animateScrollTo(0)
+                delay(800)
+            } else {
+                delay(300)
+            }
+        }
+    }
+
+    Box(modifier.clipToBounds()) {
+        Text(
+            text = text,
+            modifier = Modifier.horizontalScroll(scroll),
+            color = color,
+            fontWeight = fontWeight,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
+        )
+    }
+}
+
 @Composable private fun TaskScreen(data:AppData,fg:Color,muted:Color,card:Color,onAdd:()->Unit,onComplete:(TaskItem)->Unit,onDelete:(TaskItem)->Unit,onEdit:(TaskItem)->Unit) {
     val pending=data.tasks.filterNot{it.done};val done=data.tasks.filter{it.done}
     ScreenHeader("Задачи","Что нужно сделать?",fg){PrimaryButton("Добавить",onAdd)}
     LazyColumn { if(pending.isEmpty()) item { EmptyState("☁️","Пока нет задач","Добавь первое дело и назначь ему награду.",fg,card) }
-        items(pending,key={it.id}) { t -> ItemCard(card) { IconButton(onClick={onComplete(t)}) { Icon(Icons.Default.RadioButtonUnchecked,null,tint=Color(0xFFB96BE6)) };Column(Modifier.weight(1f).clickable{onEdit(t)}) { Text(t.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(taskMeta(t),fontSize=10.sp,color=muted) };Text("+${t.coins}",color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF9225C9),fontWeight=FontWeight.ExtraBold);IconButton(onClick={onDelete(t)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } }
+        items(pending,key={it.id}) { t -> ItemCard(card) { IconButton(onClick={onComplete(t)}) { Icon(Icons.Default.RadioButtonUnchecked,null,tint=Color(0xFFB96BE6)) };Column(Modifier.weight(1f).clickable{onEdit(t)}) { MarqueeTitle(t.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),modifier=Modifier.fillMaxWidth());Text(taskMeta(t),fontSize=10.sp,color=muted) };Text("+${t.coins}",color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF9225C9),fontWeight=FontWeight.ExtraBold);IconButton(onClick={onDelete(t)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } }
         if(done.isNotEmpty()) item { Text("Выполнено",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(top=15.dp,bottom=8.dp)) }
-        items(done,key={it.id}) { t -> ItemCard(card.copy(alpha=.65f)) { Icon(Icons.Default.CheckCircle,null,tint=Color(0xFFD94CF4));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f).clickable{onEdit(t)}) { Text(t.title,color=muted,fontWeight=FontWeight.Bold);Text(if(t.repeat=="Никогда") "Выполнено" else "Цикл завершён · ${t.completedCount}/${t.timesPerDay}",fontSize=10.sp,color=muted) };Text("+${t.coins}",color=Purple,fontWeight=FontWeight.Bold);IconButton(onClick={onDelete(t)}){Icon(Icons.Default.DeleteOutline,null,tint=muted)} } }
+        items(done,key={it.id}) { t -> ItemCard(card.copy(alpha=.65f)) { Icon(Icons.Default.CheckCircle,null,tint=Color(0xFFD94CF4));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f).clickable{onEdit(t)}) { MarqueeTitle(t.title,color=muted,modifier=Modifier.fillMaxWidth());Text(if(t.repeat=="Никогда") "Выполнено" else "Цикл завершён · ${t.completedCount}/${t.timesPerDay}",fontSize=10.sp,color=muted) };Text("+${t.coins}",color=Purple,fontWeight=FontWeight.Bold);IconButton(onClick={onDelete(t)}){Icon(Icons.Default.DeleteOutline,null,tint=muted)} } }
     }
 }
 private fun taskMeta(t:TaskItem):String {
@@ -515,14 +627,14 @@ private fun taskMeta(t:TaskItem):String {
 @Composable private fun ShopScreen(data:AppData,fg:Color,muted:Color,card:Color,onAdd:()->Unit,onBuy:(RewardItem)->Unit,onRemove:(RewardItem)->Unit,onEdit:(RewardItem)->Unit) {
     ScreenHeader("Магазин","Свежие томаты только у меня",fg){PrimaryButton("Добавить",onAdd)}
     if(data.rewards.isEmpty()) EmptyState("🎁","Магазин пока пуст","Добавь награду, которую захочется получить.",fg,card)
-    LazyColumn { items(data.rewards,key={it.id}) { r -> ItemCard(card) { Box(Modifier.size(38.dp).background(Color(0xFF291044),RoundedCornerShape(12.dp)),Alignment.Center){Icon(Icons.Default.CardGiftcard,null,tint=Color(0xFFA6F5FF))};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f).clickable{onEdit(r)}) { Text(r.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(if(r.limit==null) "Без ограничений" else "Куплено ${r.bought} из ${r.limit}",fontSize=10.sp,color=muted) };Column(horizontalAlignment=Alignment.End) { Text("◉ ${r.price}",color=Purple,fontWeight=FontWeight.Bold);PixelActionButton(if(r.limit!=null&&r.bought>=r.limit) "Куплено" else "Обменять",enabled=data.coins>=r.price&&(r.limit==null||r.bought<r.limit),onClick={onBuy(r)}) };IconButton(onClick={onRemove(r)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } } }
+    LazyColumn { items(data.rewards,key={it.id}) { r -> ItemCard(card) { Box(Modifier.size(38.dp).background(Color(0xFF291044),RoundedCornerShape(12.dp)),Alignment.Center){Icon(Icons.Default.CardGiftcard,null,tint=Color(0xFFA6F5FF))};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f).clickable{onEdit(r)}) { MarqueeTitle(r.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),modifier=Modifier.fillMaxWidth());Text(if(r.limit==null) "Без ограничений" else "Куплено ${r.bought} из ${r.limit}",fontSize=10.sp,color=muted) };Column(horizontalAlignment=Alignment.End) { Text("◉ ${r.price}",color=Purple,fontWeight=FontWeight.Bold);PixelActionButton(if(r.limit!=null&&r.bought>=r.limit) "Куплено" else "Обменять",enabled=data.coins>=r.price&&(r.limit==null||r.bought<r.limit),onClick={onBuy(r)}) };IconButton(onClick={onRemove(r)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } } }
 }
 
 @Composable private fun InventoryScreen(data:AppData,fg:Color,muted:Color,card:Color,onUse:(List<OwnedItem>)->Unit) {
     ScreenHeader("Инвентарь","Купленные награды, готовые к использованию",fg)
     val pending=data.owned.filter{it.useEnabled&&it.usedAt==null}.groupBy{it.title};val used=data.owned.filter{it.useEnabled&&it.usedAt!=null}.groupBy{it.title}
     if(pending.isEmpty()&&used.isEmpty()) EmptyState("🎒","Инвентарь пока пуст","Награды с включённой опцией «Переместить в инвентарь» появятся здесь после покупки.",fg,card)
-    LazyColumn { if(pending.isNotEmpty()) { item { Text("Ожидают использования · ${pending.values.sumOf{it.size}}",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(bottom=9.dp)) };items(pending.entries.toList(),key={it.key}) { (title,items) -> ItemCard(card) { Icon(Icons.Default.Inventory2,null,tint=Color(0xFFA6F5FF));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(title,color=if(fg==Color.White) Purple else fg,fontWeight=FontWeight.Bold);Text("В наличии: ${items.size}",color=muted,fontSize=11.sp)};PixelActionButton("Использовать",onClick={onUse(items)}) } } }; if(used.isNotEmpty()) { item { Text("Уже использованы · ${used.values.sumOf{it.size}}",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(vertical=12.dp)) };items(used.entries.toList(),key={"used-${it.key}"}) { (title,items) -> ItemCard(card.copy(alpha=.65f)){Icon(Icons.Default.CheckCircle,null,tint=Purple);Spacer(Modifier.width(12.dp));Column{Text(title,color=muted,fontWeight=FontWeight.Bold);Text("Использовано: ${items.size}",color=muted,fontSize=11.sp)} } } } }
+    LazyColumn { if(pending.isNotEmpty()) { item { Text("Ожидают использования · ${pending.values.sumOf{it.size}}",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(bottom=9.dp)) };items(pending.entries.toList(),key={it.key}) { (title,items) -> ItemCard(card) { Icon(Icons.Default.Inventory2,null,tint=Color(0xFFA6F5FF));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){MarqueeTitle(title,color=if(fg==Color.White) Purple else fg,modifier=Modifier.fillMaxWidth());Text("В наличии: ${items.size}",color=muted,fontSize=11.sp)};PixelActionButton("Использовать",onClick={onUse(items)}) } } }; if(used.isNotEmpty()) { item { Text("Уже использованы · ${used.values.sumOf{it.size}}",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(vertical=12.dp)) };items(used.entries.toList(),key={"used-${it.key}"}) { (title,items) -> ItemCard(card.copy(alpha=.65f)){Icon(Icons.Default.CheckCircle,null,tint=Purple);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){MarqueeTitle(title,color=muted,modifier=Modifier.fillMaxWidth());Text("Использовано: ${items.size}",color=muted,fontSize=11.sp)} } } } }
 }
 
 @Composable private fun HistoryScreen(data:AppData,fg:Color,muted:Color,card:Color,search:String,onSearch:(String)->Unit,kind:String,onKind:(String)->Unit,period:String,onPeriod:(String)->Unit) {
@@ -533,7 +645,7 @@ private fun taskMeta(t:TaskItem):String {
     val now=System.currentTimeMillis();val filtered=data.history.filter { h -> h.text.contains(search,true) && (kind=="Все операции" || (kind=="Начисления"&&h.kind=="earned") || (kind=="Покупки"&&h.kind=="spent") || (kind=="Использование"&&h.kind=="used")) && when(period){"За 7 дней"->now-h.date<7*86400000L;"За 30 дней"->now-h.date<30*86400000L;"За этот месяц"->Calendar.getInstance().run { timeInMillis=now;get(Calendar.MONTH)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.MONTH)&&get(Calendar.YEAR)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.YEAR) };else->true} }.sortedByDescending{it.date}
     Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Монет заработано",card,fg,Modifier.weight(1f));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
     if(filtered.isEmpty()) EmptyState("🕰️","Ничего не найдено","Измени поиск или параметры фильтра.",fg,card)
-    else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){Text(h.text,color=fg,fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};Text(when(h.kind){"spent"->"−${h.amount}";"used"->"Использовано";else->"+${h.amount}"},color=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple,fontWeight=FontWeight.Bold) } } } }
+    else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};Text(when(h.kind){"spent"->"−${h.amount}";"used"->"Использовано";else->"+${h.amount}"},color=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple,fontWeight=FontWeight.Bold) } } } }
 }
 @Composable
 private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:Modifier) {
