@@ -166,9 +166,12 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) { ReminderScheduler.sync(context,loadData(context).tasks) }
 }
 
-private val DarkBg = Color(0xFF09051C)
-private val DarkCard = Color(0xFF120D2D)
-private val Purple = Color(0xFFE879FF)
+private val DarkBg = Color(0xFF050B16)
+private val DarkCard = Color(0xFF0A1728)
+private val Purple = Color(0xFFB66CFF)
+private val NeonCyan = Color(0xFF70F6FF)
+private val NeonViolet = Color(0xFF9B5CFF)
+private val PanelBorder = Color(0xFF315B83)
 private val LightBg = Color(0xFFF7F1FF)
 private val LightCard = Color(0xFFFFFAFF)
 private val HandjetFont = FontFamily(Font(R.font.handjet))
@@ -254,8 +257,8 @@ private fun WorkshopApp() {
     val card = if (isDark) DarkCard else LightCard
     val fg = if (isDark) Color(0xFFF3EFFF) else Color(0xFF24143C)
     val muted = if (isDark) Color(0xFFA99CC8) else Color(0xFF74658D)
-    MaterialTheme(colorScheme = if (isDark) darkColorScheme(primary=Purple,background=bg,surface=card,onSurface=fg,onBackground=fg) else lightColorScheme(primary=Color(0xFF9225C9),background=bg,surface=card,onSurface=fg,onBackground=fg), typography = WorkshopTypography) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if(isDark) Color(0xFF1A0B35) else Color(0xFFF2E3FF),bg,bg)))) {
+    MaterialTheme(colorScheme = if (isDark) darkColorScheme(primary=NeonCyan,secondary=NeonViolet,background=bg,surface=card,onSurface=fg,onBackground=fg) else lightColorScheme(primary=Color(0xFF9225C9),background=bg,surface=card,onSurface=fg,onBackground=fg), typography = WorkshopTypography) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if(isDark) Color(0xFF102A43) else Color(0xFFF2E3FF),bg,bg)))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=16.dp),verticalAlignment=Alignment.CenterVertically) {
                     Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
@@ -272,15 +275,15 @@ private fun WorkshopApp() {
                             rowItems.forEach { (label,icon) ->
                                 val selected = tab == label
                                 Surface(
-                                    modifier=Modifier.weight(1f).height(66.dp).clickable { tab=label },
-                                    shape=RoundedCornerShape(15.dp),
-                                    color=if(selected) Color(0xFF47206E) else card,
-                                    border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Color(0xFFD94CF4) else Color(0xFF392568))
+                                    modifier=Modifier.weight(1f).height(70.dp).clickable { tab=label },
+                                    shape=RoundedCornerShape(4.dp),
+                                    color=if(selected) Color(0xFF12334D) else card,
+                                    border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) NeonCyan else PanelBorder)
                                 ) {
                                     Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
-                                        Icon(icon,null,tint=if(selected) Color.White else muted,modifier=Modifier.size(22.dp))
+                                        Icon(icon,null,tint=if(selected) NeonCyan else muted,modifier=Modifier.size(24.dp))
                                         Spacer(Modifier.height(4.dp))
-                                        Text(label,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(selected) Color.White else muted,maxLines=1)
+                                        Text(label,fontSize=14.sp,fontWeight=FontWeight.Bold,color=if(selected) NeonCyan else muted,maxLines=1,fontFamily=HandjetFont)
                                     }
                                 }
                             }
@@ -317,10 +320,10 @@ private fun WorkshopApp() {
     using?.let { stack -> AlertDialog(onDismissRequest={using=null},title={Text("Использовать награду")},text={Column { Text(stack.first().title); Text("$useQty из ${stack.size}",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(stack.size>1) Slider(value=useQty.toFloat(),onValueChange={useQty=it.toInt().coerceIn(1,stack.size)},valueRange=1f..stack.size.toFloat(),steps=(stack.size-2).coerceAtLeast(0)) }},confirmButton={TextButton(onClick={val chosen=stack.take(useQty);val ids=chosen.map{it.id}.toSet();val now=System.currentTimeMillis();update(data.copy(owned=data.owned.map{if(it.id in ids)it.copy(usedAt=now) else it},history=listOf(HistoryItem(text=chosen.first().title,amount=useQty,date=now,kind="used"),*data.history.toTypedArray())));using=null}){Text("Использовать $useQty")}},dismissButton={TextButton(onClick={using=null}){Text("Отмена")}}) }
 }
 
-@Composable private fun ScreenHeader(title:String,subtitle:String,fg:Color,action:(@Composable ()->Unit)?=null) { Row(Modifier.fillMaxWidth().padding(bottom=15.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(title,fontSize=25.sp,fontWeight=FontWeight.Bold,color=fg);Text(subtitle,fontSize=13.sp,color=Color(0xFF9A91B4)) }; if(action!=null) action() } }
-@Composable private fun PrimaryButton(text:String,onClick:()->Unit,modifier:Modifier=Modifier) { Button(onClick=onClick,modifier=modifier,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF8530B8),contentColor=Color.White),shape=RoundedCornerShape(12.dp),contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) { Icon(Icons.Default.Add,null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(4.dp));Text(text,fontWeight=FontWeight.Bold) } }
-@Composable private fun EmptyState(icon:String,title:String,subtitle:String,fg:Color,card:Color) { Column(Modifier.fillMaxWidth().padding(vertical=30.dp).border(1.dp,Color(0xFF58358A),RoundedCornerShape(18.dp)).background(card.copy(alpha=.8f),RoundedCornerShape(18.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text(icon,fontSize=32.sp);Spacer(Modifier.height(8.dp));Text(title,fontWeight=FontWeight.Bold,color=fg);Text(subtitle,color=Color(0xFF9A91B4),fontSize=12.sp) } }
-@Composable private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) { Surface(color=card,shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF38245E)),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)) { Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,content=content) } }
+@Composable private fun ScreenHeader(title:String,subtitle:String,fg:Color,action:(@Composable ()->Unit)?=null) { Row(Modifier.fillMaxWidth().padding(bottom=15.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(title,fontSize=29.sp,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) NeonCyan else fg,fontFamily=HandjetFont);Text(subtitle,fontSize=16.sp,color=Color(0xFF9AB4C8),fontFamily=HandjetFont) }; if(action!=null) action() } }
+@Composable private fun PrimaryButton(text:String,onClick:()->Unit,modifier:Modifier=Modifier) { Button(onClick=onClick,modifier=modifier,colors=ButtonDefaults.buttonColors(containerColor=NeonViolet,contentColor=Color.White),shape=RoundedCornerShape(4.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=13.dp)) { Icon(Icons.Default.Add,null,modifier=Modifier.size(19.dp));Spacer(Modifier.width(5.dp));Text(text,fontSize=17.sp,fontWeight=FontWeight.Bold,fontFamily=HandjetFont) } }
+@Composable private fun EmptyState(icon:String,title:String,subtitle:String,fg:Color,card:Color) { Column(Modifier.fillMaxWidth().padding(vertical=30.dp).border(1.dp,PanelBorder,RoundedCornerShape(4.dp)).background(card.copy(alpha=.8f),RoundedCornerShape(4.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text(icon,fontSize=36.sp);Spacer(Modifier.height(8.dp));Text(title,fontSize=20.sp,fontWeight=FontWeight.Bold,color=fg,fontFamily=HandjetFont);Text(subtitle,color=Color(0xFF9AB4C8),fontSize=15.sp,fontFamily=HandjetFont) } }
+@Composable private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) { Surface(color=card,shape=RoundedCornerShape(4.dp),border=androidx.compose.foundation.BorderStroke(1.dp,PanelBorder),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)) { Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,content=content) } }
 
 @Composable private fun TaskScreen(data:AppData,fg:Color,muted:Color,card:Color,onAdd:()->Unit,onComplete:(TaskItem)->Unit,onDelete:(TaskItem)->Unit,onEdit:(TaskItem)->Unit) {
     val pending=data.tasks.filterNot{it.done};val done=data.tasks.filter{it.done}
@@ -359,7 +362,7 @@ private fun taskMeta(t:TaskItem):String {
     if(filtered.isEmpty()) EmptyState("🕰️","Ничего не найдено","Измени поиск или параметры фильтра.",fg,card)
     else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){Text(h.text,color=fg,fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};Text(when(h.kind){"spent"->"−${h.amount}";"used"->"Использовано";else->"+${h.amount}"},color=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple,fontWeight=FontWeight.Bold) } } } }
 }
-@Composable private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:Modifier){Surface(modifier=modifier.height(70.dp),color=card,shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF39265E))){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(value,fontSize=19.sp,fontWeight=FontWeight.Bold,color=Purple);Text(label,fontSize=9.sp,color=fg)} }}
+@Composable private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:Modifier){Surface(modifier=modifier.height(76.dp),color=card,shape=RoundedCornerShape(4.dp),border=androidx.compose.foundation.BorderStroke(1.dp,PanelBorder)){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(value,fontSize=24.sp,fontWeight=FontWeight.Bold,color=NeonCyan,fontFamily=HandjetFont);Text(label,fontSize=13.sp,color=fg,fontFamily=HandjetFont)} }}
 private fun dayLabel(ms:Long)=SimpleDateFormat("d MMMM, EEE",Locale("ru")).format(Date(ms)).replaceFirstChar{it.uppercase()}
 
 @Composable private fun TaskEditor(existing:TaskItem?,onSave:(TaskItem)->Unit,onCancel:()->Unit,onReminder:()->Unit) {
