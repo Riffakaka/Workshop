@@ -18,6 +18,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -307,13 +309,6 @@ private fun WorkshopApp() {
                             softWrap=false,
                             overflow=TextOverflow.Clip
                         )
-                        Text(
-                            "свежие томаты только у меня",
-                            fontFamily=HandjetFont,
-                            fontSize=12.sp,
-                            color=Color(0xFFE8A4FF),
-                            maxLines=1
-                        )
                     }
                     Row(
                         Modifier.pixelPanel(Color(0xFF101B35)).padding(horizontal=11.dp,vertical=9.dp),
@@ -481,31 +476,117 @@ private fun WorkshopApp() {
 private fun Modifier.pixelBackdrop(): Modifier = this
     .background(DarkBg)
     .drawBehind {
-        drawRect(brush = Brush.verticalGradient(listOf(Color(0xFF102A43), DarkBg, Color(0xFF030711))))
-        var y = 0
-        while (y < size.height.toInt()) {
-            drawLine(
-                color = NeonCyan.copy(alpha = 0.045f),
-                start = Offset(0f, y.toFloat()),
-                end = Offset(size.width, y.toFloat()),
-                strokeWidth = 1f
+        val u = 1.dp.toPx()
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFF10243D), DarkBg, Color(0xFF030711))
             )
-            y += 5
+        )
+
+        var y = 0f
+        while (y < size.height) {
+            drawLine(
+                color = NeonCyan.copy(alpha = 0.035f),
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = 0.7f * u
+            )
+            y += 7f * u
         }
-        var x = 12f
+
+        // Разветвлённые дорожки микросхем по всему фону.
+        var x = 18f * u
         while (x < size.width) {
-            val startY = ((x.toInt() * 17) % 83).toFloat()
+            val heightUnits = (size.height / u).toInt().coerceAtLeast(100)
+            val baseY = (24 + ((x / u).toInt() * 37 % (heightUnits - 48))).toFloat() * u
+            val len = (18 + ((x / u).toInt() % 5) * 7).toFloat() * u
+            val trace = NeonViolet.copy(alpha = 0.105f)
+
+            drawLine(trace, Offset(x, baseY), Offset(x + len, baseY), 1.1f * u)
+            drawLine(trace, Offset(x + len, baseY), Offset(x + len, baseY + 15f * u), 1.1f * u)
             drawLine(
-                color = NeonViolet.copy(alpha = 0.055f),
-                start = Offset(x, startY),
-                end = Offset(x, startY + 22f + (x.toInt() % 35)),
-                strokeWidth = 1f
+                trace,
+                Offset(x + len, baseY + 15f * u),
+                Offset(x + len + 12f * u, baseY + 15f * u),
+                1.1f * u
             )
-            x += 47f
+            drawCircle(
+                color = NeonCyan.copy(alpha = 0.14f),
+                radius = 2f * u,
+                center = Offset(x + len + 12f * u, baseY + 15f * u)
+            )
+
+            if ((x / u).toInt() % 2 == 0) {
+                drawLine(
+                    NeonCyan.copy(alpha = 0.075f),
+                    Offset(x + 9f * u, baseY),
+                    Offset(x + 9f * u, baseY - 12f * u),
+                    1f * u
+                )
+                drawCircle(
+                    NeonCyan.copy(alpha = 0.12f),
+                    radius = 1.7f * u,
+                    center = Offset(x + 9f * u, baseY - 12f * u)
+                )
+            }
+            x += 73f * u
         }
     }
 
-private fun Modifier.pixelPanel(fill: Color = DarkCard): Modifier = this.background(fill).drawBehind { val w = size.width; val h = size.height; val cyan = NeonCyan.copy(alpha = 0.9f); val violet = NeonViolet.copy(alpha = 0.85f); val t = 2f; val cut = 10f; val inset = 5f; drawLine(cyan, Offset(cut,t), Offset(w*0.38f,t), t); drawLine(cyan, Offset(w*0.48f,t), Offset(w-cut,t), t); drawLine(cyan, Offset(w-cut,t), Offset(w-t,cut), t); drawLine(cyan, Offset(w-t,cut), Offset(w-t,h*0.42f), t); drawLine(cyan, Offset(w-t,h*0.55f), Offset(w-t,h-cut), t); drawLine(cyan, Offset(w-t,h-cut), Offset(w-cut,h-t), t); drawLine(cyan, Offset(w-cut,h-t), Offset(w*0.62f,h-t), t); drawLine(cyan, Offset(w*0.52f,h-t), Offset(cut,h-t), t); drawLine(cyan, Offset(cut,h-t), Offset(t,h-cut), t); drawLine(cyan, Offset(t,h-cut), Offset(t,h*0.58f), t); drawLine(cyan, Offset(t,h*0.43f), Offset(t,cut), t); drawLine(cyan, Offset(t,cut), Offset(cut,t), t); drawLine(violet, Offset(cut+inset,inset), Offset(w-cut-inset,inset), t); drawLine(violet, Offset(w-inset,cut+inset), Offset(w-inset,h-cut-inset), t); drawLine(violet, Offset(w-cut-inset,h-inset), Offset(cut+inset,h-inset), t); drawLine(violet, Offset(inset,h-cut-inset), Offset(inset,cut+inset), t); drawLine(violet, Offset(w-25f,8f), Offset(w-13f,8f), 3f); drawLine(cyan, Offset(8f,h-13f), Offset(20f,h-13f), 3f) }
+private fun Modifier.pixelPanel(fill: Color = DarkCard): Modifier =
+    this.background(fill).drawBehind {
+        val w = size.width
+        val h = size.height
+        val u = 1.dp.toPx()
+        val t = 3.2f * u
+        val cut = 13f * u
+        val inset = 6f * u
+
+        val silver = Color(0xFFDCE8F5).copy(alpha = 0.88f)
+        val silverShade = Color(0xFF8299B7).copy(alpha = 0.72f)
+        val violet = NeonViolet.copy(alpha = 0.9f)
+        val cyan = NeonCyan.copy(alpha = 0.82f)
+
+        // Сегментированная металлическая внешняя рамка.
+        drawLine(silver, Offset(cut, t), Offset(w * 0.38f, t), t)
+        drawLine(silverShade, Offset(w * 0.46f, t), Offset(w - cut, t), t)
+        drawLine(silver, Offset(w - cut, t), Offset(w - t, cut), t)
+        drawLine(silverShade, Offset(w - t, cut), Offset(w - t, h * 0.39f), t)
+        drawLine(silver, Offset(w - t, h * 0.53f), Offset(w - t, h - cut), t)
+        drawLine(silver, Offset(w - t, h - cut), Offset(w - cut, h - t), t)
+        drawLine(silverShade, Offset(w - cut, h - t), Offset(w * 0.62f, h - t), t)
+        drawLine(silver, Offset(w * 0.51f, h - t), Offset(cut, h - t), t)
+        drawLine(silver, Offset(cut, h - t), Offset(t, h - cut), t)
+        drawLine(silverShade, Offset(t, h - cut), Offset(t, h * 0.59f), t)
+        drawLine(silver, Offset(t, h * 0.43f), Offset(t, cut), t)
+        drawLine(silver, Offset(t, cut), Offset(cut, t), t)
+
+        // Внутренняя тонкая фиолетовая грань.
+        drawLine(violet, Offset(cut + inset, inset), Offset(w - cut - inset, inset), 1.5f * u)
+        drawLine(violet, Offset(w - inset, cut + inset), Offset(w - inset, h - cut - inset), 1.5f * u)
+        drawLine(violet, Offset(w - cut - inset, h - inset), Offset(cut + inset, h - inset), 1.5f * u)
+        drawLine(violet, Offset(inset, h - cut - inset), Offset(inset, cut + inset), 1.5f * u)
+
+        // Декоративная схема в верхнем правом углу.
+        val px = w - 58f * u
+        val py = 13f * u
+        drawLine(violet, Offset(px, py), Offset(px + 19f * u, py), 1.5f * u)
+        drawLine(violet, Offset(px + 19f * u, py), Offset(px + 19f * u, py + 9f * u), 1.5f * u)
+        drawLine(violet, Offset(px + 19f * u, py + 9f * u), Offset(px + 34f * u, py + 9f * u), 1.5f * u)
+        drawCircle(cyan, 2.2f * u, Offset(px + 34f * u, py + 9f * u))
+
+        // Ответный узор в нижнем левом углу.
+        val bx = 13f * u
+        val by = h - 14f * u
+        drawLine(violet, Offset(bx, by), Offset(bx + 16f * u, by), 1.5f * u)
+        drawLine(violet, Offset(bx + 16f * u, by), Offset(bx + 16f * u, by - 9f * u), 1.5f * u)
+        drawLine(violet, Offset(bx + 16f * u, by - 9f * u), Offset(bx + 29f * u, by - 9f * u), 1.5f * u)
+        drawCircle(cyan, 2.2f * u, Offset(bx + 29f * u, by - 9f * u))
+
+        // Короткие световые насечки.
+        drawLine(silver, Offset(w - 30f * u, 5f * u), Offset(w - 17f * u, 5f * u), 2f * u)
+        drawLine(cyan, Offset(7f * u, h - 27f * u), Offset(7f * u, h - 16f * u), 2f * u)
+    }
 
 @Composable
 private fun ScreenHeader(title:String,subtitle:String,fg:Color,action:(@Composable ()->Unit)?=null) {
@@ -582,18 +663,43 @@ private fun MarqueeTitle(
     fontWeight: FontWeight = FontWeight.Bold
 ) {
     val scroll = rememberScrollState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
 
-    LaunchedEffect(text) {
+    LaunchedEffect(text, scroll.maxValue) {
+        if (scroll.maxValue <= 0) {
+            scroll.scrollTo(0)
+            return@LaunchedEffect
+        }
+
+        val distanceDp = with(density) { scroll.maxValue.toDp().value }
+        val duration = ((distanceDp / 34f) * 1000f)
+            .toInt()
+            .coerceIn(1800, 7000)
+
+        scroll.scrollTo(0)
+
         while (true) {
-            if (scroll.maxValue > 0) {
-                delay(900)
-                scroll.animateScrollTo(scroll.maxValue)
-                delay(1100)
-                scroll.animateScrollTo(0)
-                delay(800)
-            } else {
-                delay(300)
-            }
+            delay(1200)
+
+            scroll.animateScrollTo(
+                scroll.maxValue,
+                animationSpec = tween(
+                    durationMillis = duration,
+                    easing = LinearEasing
+                )
+            )
+
+            delay(1500)
+
+            scroll.animateScrollTo(
+                0,
+                animationSpec = tween(
+                    durationMillis = duration,
+                    easing = LinearEasing
+                )
+            )
+
+            delay(1000)
         }
     }
 
@@ -704,8 +810,27 @@ private fun PixelChoice(
     var title by remember(existing?.id){mutableStateOf(existing?.title?:"")};var worth by remember(existing?.id){mutableStateOf(if(existing==null||existing.coins in listOf(5,10,25)) existing?.coins?.toString()?:"10" else "Своя")};var custom by remember(existing?.id){mutableStateOf(existing?.coins?.toString()?:"10")}
     var whenLabel by remember(existing?.id){mutableStateOf(existing?.whenLabel?:"В любое время")};var date by remember(existing?.id){mutableStateOf(existing?.date)};var repeat by remember(existing?.id){mutableStateOf(existing?.repeat?:"Никогда")};var interval by remember(existing?.id){mutableStateOf((existing?.intervalDays?:2).toString())};var times by remember(existing?.id){mutableStateOf((existing?.timesPerDay?:1).toString())};var reminder by remember(existing?.id){mutableStateOf(existing?.reminder?:false)};var reminderTime by remember(existing?.id){mutableStateOf(existing?.reminderTime?:"09:00")}
     AlertDialog(
+        modifier=Modifier.border(
+            2.dp,
+            Brush.linearGradient(listOf(Color(0xFFE2EAF5), NeonViolet, Color(0xFF8299B7))),
+            RoundedCornerShape(0.dp)
+        ),
         shape=RoundedCornerShape(0.dp),
-        containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),onDismissRequest=onCancel,title={Text(if(existing==null)"Новая задача" else "Редактировать задачу")},text={Column(Modifier.fillMaxWidth().heightIn(max=570.dp).verticalScroll(rememberScrollState()).padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),onDismissRequest=onCancel,title={
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if(existing==null) "НОВАЯ ЗАДАЧА" else "РЕДАКТИРОВАНИЕ ЗАДАЧИ",
+                    fontSize=25.sp,
+                    fontWeight=FontWeight.Bold,
+                    fontFamily=HandjetFont,
+                    color=NeonCyan
+                )
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp)
+                        .background(Brush.horizontalGradient(listOf(NeonCyan, NeonViolet, Color.Transparent)))
+                )
+            }
+        },text={Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Что нужно сделать?",fontWeight=FontWeight.SemiBold);OutlinedTextField(title,{title=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Например, прочитать главу")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
         Text("Награда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("5","10","25","Своя").forEach{PixelChoice(selected=worth==it,text=if(it=="Своя")"Своя" else "$it монет",onClick={worth=it})}}
         if(worth=="Своя") OutlinedTextField(custom,{custom=it.filter(Char::isDigit)},label={Text("Количество монет")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
@@ -727,14 +852,33 @@ private fun PixelChoice(
     var use by remember(existing?.id){mutableStateOf(existing?.useEnabled?:true)}
 
     AlertDialog(
+        modifier=Modifier.border(
+            2.dp,
+            Brush.linearGradient(listOf(Color(0xFFE2EAF5), NeonViolet, Color(0xFF8299B7))),
+            RoundedCornerShape(0.dp)
+        ),
         shape=RoundedCornerShape(0.dp),
         containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),
         onDismissRequest=onCancel,
-        title={Text(if(existing==null)"Новая награда" else "Редактировать награду")},
+        title={
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if(existing==null) "НОВАЯ НАГРАДА" else "РЕДАКТИРОВАНИЕ НАГРАДЫ",
+                    fontSize=25.sp,
+                    fontWeight=FontWeight.Bold,
+                    fontFamily=HandjetFont,
+                    color=NeonCyan
+                )
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp)
+                        .background(Brush.horizontalGradient(listOf(NeonViolet, NeonCyan, Color.Transparent)))
+                )
+            }
+        },
         text={
             Column(
-                Modifier.fillMaxWidth().heightIn(max=500.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement=Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().heightIn(max=540.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement=Arrangement.spacedBy(12.dp)
             ) {
                 Text("Что тебе хочется получить?")
                 OutlinedTextField(
