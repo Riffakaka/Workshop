@@ -295,13 +295,6 @@ private fun WorkshopApp() {
                     Modifier.fillMaxWidth().padding(top=16.dp,bottom=16.dp),
                     verticalAlignment=Alignment.CenterVertically
                 ) {
-                    Box(
-                        Modifier.size(42.dp).infoTileSurface(Color(0xFF17102F), Color(0xFF32E3EB)),
-                        contentAlignment=Alignment.Center
-                    ) {
-                        Icon(Icons.Default.AutoAwesome,null,tint=NeonCyan,modifier=Modifier.size(25.dp))
-                    }
-                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             "Мастерская",
@@ -318,7 +311,12 @@ private fun WorkshopApp() {
                         Modifier.infoTileSurface(Color(0xFF101B35), Color(0xFF32E3EB)).padding(horizontal=11.dp,vertical=9.dp),
                         verticalAlignment=Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.MonetizationOn,null,tint=NeonCyan,modifier=Modifier.size(18.dp))
+                        Image(
+                            painter = painterResource(R.drawable.skint),
+                            contentDescription = "Скинт",
+                            modifier = Modifier.size(20.dp),
+                            contentScale = ContentScale.Fit
+                        )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "${data.coins}",
@@ -421,7 +419,7 @@ private fun WorkshopApp() {
                         fontWeight = FontWeight.Bold,
                         color = Purple
                     )
-                    Text("Цена за штуку: ${reward.price} монет")
+                    Text("Цена за штуку: ${reward.price} скинт")
                     if (maxQty > 1) {
                         Text(
                             "$qty шт.",
@@ -447,13 +445,13 @@ private fun WorkshopApp() {
                     } else {
                         Text(
                             if (maxQty == 1) "Количество: 1 шт."
-                            else "Недостаточно монет или товар закончился",
+                            else "Недостаточно скинта или товар закончился",
                             color = if (maxQty == 1) NeonCyan else Color(0xFFFF729D)
                         )
                     }
                     HorizontalDivider()
-                    Text("Общая стоимость: $totalCost монет")
-                    Text("Останется: ${data.coins - totalCost} монет")
+                    Text("Общая стоимость: $totalCost скинт")
+                    Text("Останется: ${data.coins - totalCost} скинт")
                     if (reward.limit != null) {
                         Text("Остаток лимита: $remainingLimit шт.")
                     }
@@ -541,7 +539,7 @@ private fun WorkshopApp() {
     completing?.let { task ->
         val maxCount = if(task.repeat=="Никогда") 1 else max(1,task.timesPerDay)
         val remaining = max(1,maxCount-task.completedCount)
-        AlertDialog(onDismissRequest={completing=null},title={Text("Подтвердить выполнение?")},text={Column { Text(task.title); if(maxCount>1) { Text("Уже выполнено: ${task.completedCount} из $maxCount",modifier=Modifier.padding(top=12.dp)); Text("$completionQty из $remaining сейчас",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(remaining>1) Slider(value=completionQty.toFloat(),onValueChange={completionQty=it.toInt().coerceIn(1,remaining)},valueRange=1f..remaining.toFloat(),steps=(remaining-2).coerceAtLeast(0)) }; Text("Будет начислено: ${task.coins*completionQty} монет",color=Purple,fontWeight=FontWeight.Bold) } },confirmButton={TextButton(onClick={ val qty=completionQty.coerceIn(1,remaining);val now=System.currentTimeMillis();val changed=task.copy(completedCount=task.completedCount+qty,lastCompletedAt=now,cycleStartedAt=task.cycleStartedAt?:now);update(data.copy(coins=data.coins+task.coins*qty,tasks=data.tasks.map{if(it.id==task.id)changed else it},history=listOf(HistoryItem(text=if(qty>1) "${task.title} × $qty" else task.title,amount=task.coins*qty,date=now,kind="earned"),*data.history.toTypedArray())));completing=null }){Text("Подтвердить")}},dismissButton={TextButton(onClick={completing=null}){Text("Отмена")}})
+        AlertDialog(onDismissRequest={completing=null},title={Text("Подтвердить выполнение?")},text={Column { Text(task.title); if(maxCount>1) { Text("Уже выполнено: ${task.completedCount} из $maxCount",modifier=Modifier.padding(top=12.dp)); Text("$completionQty из $remaining сейчас",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(remaining>1) Slider(value=completionQty.toFloat(),onValueChange={completionQty=it.toInt().coerceIn(1,remaining)},valueRange=1f..remaining.toFloat(),steps=(remaining-2).coerceAtLeast(0)) }; Text("Будет начислено: ${task.coins*completionQty} скинт",color=Purple,fontWeight=FontWeight.Bold) } },confirmButton={TextButton(onClick={ val qty=completionQty.coerceIn(1,remaining);val now=System.currentTimeMillis();val changed=task.copy(completedCount=task.completedCount+qty,lastCompletedAt=now,cycleStartedAt=task.cycleStartedAt?:now);update(data.copy(coins=data.coins+task.coins*qty,tasks=data.tasks.map{if(it.id==task.id)changed else it},history=listOf(HistoryItem(text=if(qty>1) "${task.title} × $qty" else task.title,amount=task.coins*qty,date=now,kind="earned"),*data.history.toTypedArray())));completing=null }){Text("Подтвердить")}},dismissButton={TextButton(onClick={completing=null}){Text("Отмена")}})
     }
     deleting?.let { task -> AlertDialog(onDismissRequest={deleting=null},title={Text("Удалить задачу?")},text={Text("Ты точно хочешь удалить эту задачу?")},confirmButton={TextButton(onClick={update(data.copy(tasks=data.tasks.filterNot{it.id==task.id}));deleting=null}){Text("Да, удалить")}},dismissButton={TextButton(onClick={deleting=null}){Text("Нет")}}) }
     using?.let { stack -> AlertDialog(onDismissRequest={using=null},title={Text("Использовать награду")},text={Column { Text(stack.first().title); Text("$useQty из ${stack.size}",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(stack.size>1) Slider(value=useQty.toFloat(),onValueChange={useQty=it.toInt().coerceIn(1,stack.size)},valueRange=1f..stack.size.toFloat(),steps=(stack.size-2).coerceAtLeast(0)) }},confirmButton={TextButton(onClick={val chosen=stack.take(useQty);val ids=chosen.map{it.id}.toSet();val now=System.currentTimeMillis();update(data.copy(owned=data.owned.map{if(it.id in ids)it.copy(usedAt=now) else it},history=listOf(HistoryItem(text=chosen.first().title,amount=useQty,date=now,kind="used"),*data.history.toTypedArray())));using=null}){Text("Использовать $useQty")}},dismissButton={TextButton(onClick={using=null}){Text("Отмена")}}) }
@@ -1337,7 +1335,7 @@ private fun taskMeta(t:TaskItem):String {
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.horizontalScroll(rememberScrollState()).padding(top=8.dp,bottom=12.dp)) { PixelChoice(selected=kind=="Все операции",text="Все",onClick={onKind("Все операции")},compact=true);PixelChoice(selected=kind=="Начисления",text="Начисления",onClick={onKind("Начисления")},compact=true);PixelChoice(selected=kind=="Покупки",text="Покупки",onClick={onKind("Покупки")},compact=true);PixelChoice(selected=kind=="Использование",text="Использование",onClick={onKind("Использование")},compact=true) }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) { listOf("За всё время","За 7 дней","За 30 дней","За этот месяц").forEach { PixelChoice(selected=period==it,text=it,onClick={onPeriod(it)},compact=true) } }
     val now=System.currentTimeMillis();val filtered=data.history.filter { h -> h.text.contains(search,true) && (kind=="Все операции" || (kind=="Начисления"&&h.kind=="earned") || (kind=="Покупки"&&h.kind=="spent") || (kind=="Использование"&&h.kind=="used")) && when(period){"За 7 дней"->now-h.date<7*86400000L;"За 30 дней"->now-h.date<30*86400000L;"За этот месяц"->Calendar.getInstance().run { timeInMillis=now;get(Calendar.MONTH)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.MONTH)&&get(Calendar.YEAR)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.YEAR) };else->true} }.sortedByDescending{it.date}
-    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Монет заработано",card,fg,Modifier.weight(1f));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинт заработано",card,fg,Modifier.weight(1f));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
     if(filtered.isEmpty()) EmptyState("Ничего не найдено","Измени поиск или параметры фильтра.",fg,card)
     else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};Text(when(h.kind){"spent"->"−${h.amount}";"used"->"Использовано";else->"+${h.amount}"},color=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple,fontWeight=FontWeight.Bold) } } } }
 }
@@ -1420,8 +1418,8 @@ private fun PixelChoice(
             }
         },text={Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Что нужно сделать?",fontWeight=FontWeight.SemiBold);OutlinedTextField(title,{title=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Например, прочитать главу")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-        Text("Награда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("5","10","25","Своя").forEach{PixelChoice(selected=worth==it,text=if(it=="Своя")"Своя" else "$it монет",onClick={worth=it})}}
-        if(worth=="Своя") OutlinedTextField(custom,{custom=it.filter(Char::isDigit)},label={Text("Количество монет")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
+        Text("Награда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("5","10","25","Своя").forEach{PixelChoice(selected=worth==it,text=if(it=="Своя")"Своя" else "$it скинт",onClick={worth=it})}}
+        if(worth=="Своя") OutlinedTextField(custom,{custom=it.filter(Char::isDigit)},label={Text("Количество скинт")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
         Text("Когда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("В любое время","Сегодня","Завтра","Выбрать дату").forEach{label->PixelChoice(selected=whenLabel==label,text=when(label){"В любое время"->"Любое";"Выбрать дату"->"Дата";else->label},onClick={whenLabel=label;if(label=="Выбрать дату"){val c=Calendar.getInstance();DatePickerDialog(context,{_,y,m,d->date=String.format("%04d-%02d-%02d",y,m+1,d)},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()}},compact=true)}}
         if(date!=null&&whenLabel=="Выбрать дату") Text("Дата: $date",color=Purple)
         Text("Повтор",fontWeight=FontWeight.SemiBold);var expanded by remember{mutableStateOf(false)};Box { OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()){Text(repeat);Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded,{expanded=false}){listOf("Никогда","Каждый день","По будням","Каждую неделю","Каждые несколько дней").forEach{DropdownMenuItem(text={Text(it)},onClick={repeat=it;expanded=false})}} }
@@ -1475,7 +1473,7 @@ private fun PixelChoice(
                     placeholder={Text("Например, одна глава манги")},
                     singleLine=true
                 ,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-                Text("Цена в монетах")
+                Text("Цена в скинтах")
                 OutlinedTextField(
                     price,{price=it.filter(Char::isDigit)},
                     singleLine=true
