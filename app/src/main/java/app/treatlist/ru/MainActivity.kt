@@ -1523,13 +1523,13 @@ private fun EditorWindowFrame(
                 430.dp
             )
             val maxFrameHeight = maxFrameWidth * (1800f / 1060f)
-            // Лимит тела рассчитывается независимо от текущей высоты рамки.
-            val maxBodyHeight =
-                (screenHeight * 0.84f * 0.795f - 32.dp).coerceAtLeast(80.dp)
-
             // Фиксированная геометрия: содержимое больше не меняет размер рамки.
             val frameHeight = maxFrameHeight
             val frameWidth = maxFrameWidth
+
+            // Минимальная высота полей рассчитывается по фактической рамке.
+            val minBodyHeight =
+                (frameHeight * 0.795f - 32.dp).coerceAtLeast(80.dp)
 
             Box(
                 modifier = Modifier
@@ -1574,13 +1574,19 @@ private fun EditorWindowFrame(
 
                     Column(
                         modifier = Modifier
+                            .weight(1f)
                             .fillMaxWidth()
-                            .heightIn(max = maxBodyHeight)
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        content = content
-                    )
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minBodyHeight),
+                            verticalArrangement = Arrangement.SpaceEvenly,
+                            content = content
+                        )
+                    }
 
                     Row(
                         modifier = Modifier
