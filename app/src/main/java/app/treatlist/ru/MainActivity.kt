@@ -2008,7 +2008,7 @@ private fun PixelChoice(
             fontSize = if (compact) 11.sp else 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) NeonCyan else Color(0xFFB1C4D8),
-            fontFamily = HandjetFont,
+            fontFamily = PixelFont,
             maxLines = 1
         )
     }
@@ -2074,7 +2074,7 @@ private fun EditorWindowFrame(
                         title,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = HandjetFont,
+                        fontFamily = PixelFont,
                         color = NeonCyan
                     )
 
@@ -2089,6 +2089,9 @@ private fun EditorWindowFrame(
                             )
                     )
 
+                    CompositionLocalProvider(
+                        LocalTextStyle provides TextStyle(fontFamily = PixelFont)
+                    ) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -2103,6 +2106,7 @@ private fun EditorWindowFrame(
                             verticalArrangement = Arrangement.SpaceEvenly,
                             content = content
                         )
+                    }
                     }
 
                     Row(
@@ -2125,7 +2129,8 @@ private fun EditorWindowFrame(
                             Text(
                                 saveText,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PixelFont
                             )
                         }
 
@@ -2137,7 +2142,7 @@ private fun EditorWindowFrame(
                                 contentColor = NeonViolet
                             )
                         ) {
-                            Text("Отмена", fontSize = 13.sp)
+                            Text("Отмена", fontSize = 13.sp, fontFamily = PixelFont)
                         }
                     }
                 }
@@ -2203,7 +2208,7 @@ private fun TaskEditorWindowFrame(
                         title,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = HandjetFont,
+                        fontFamily = PixelFont,
                         color = NeonCyan
                     )
 
@@ -2218,6 +2223,9 @@ private fun TaskEditorWindowFrame(
                             )
                     )
 
+                    CompositionLocalProvider(
+                        LocalTextStyle provides TextStyle(fontFamily = PixelFont)
+                    ) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -2248,6 +2256,7 @@ private fun TaskEditorWindowFrame(
                             content = lowerContent
                         )
                     }
+                    }
 
                     Row(
                         modifier = Modifier
@@ -2269,7 +2278,8 @@ private fun TaskEditorWindowFrame(
                             Text(
                                 saveText,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PixelFont
                             )
                         }
 
@@ -2281,7 +2291,7 @@ private fun TaskEditorWindowFrame(
                                 contentColor = NeonViolet
                             )
                         ) {
-                            Text("Отмена", fontSize = 13.sp)
+                            Text("Отмена", fontSize = 13.sp, fontFamily = PixelFont)
                         }
                     }
                 }
@@ -2383,7 +2393,7 @@ private fun TaskEditor(
             textStyle = TextStyle(
                 color = Color(0xFFE4F2FF),
                 fontSize = 14.sp,
-                fontFamily = HandjetFont
+                fontFamily = PixelFont
             ),
             cursorBrush = SolidColor(NeonCyan),
             decorationBox = { innerTextField ->
@@ -2396,7 +2406,7 @@ private fun TaskEditor(
                             "Например, прочитать главу",
                             color = Color(0xFF9AB4C8),
                             fontSize = 14.sp,
-                            fontFamily = HandjetFont
+                            fontFamily = PixelFont
                         )
                     }
                     innerTextField()
