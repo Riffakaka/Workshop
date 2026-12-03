@@ -552,7 +552,38 @@ private fun WorkshopApp() {
             onCancel = { deleting = null }
         )
     }
-    using?.let { stack -> AlertDialog(onDismissRequest={using=null},title={Text("Использовать награду")},text={Column { Text(stack.first().title); Text("$useQty из ${stack.size}",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(stack.size>1) Slider(value=useQty.toFloat(),onValueChange={useQty=it.toInt().coerceIn(1,stack.size)},valueRange=1f..stack.size.toFloat(),steps=(stack.size-2).coerceAtLeast(0)) }},confirmButton={TextButton(onClick={val chosen=stack.take(useQty);val ids=chosen.map{it.id}.toSet();val now=System.currentTimeMillis();update(data.copy(owned=data.owned.map{if(it.id in ids)it.copy(usedAt=now) else it},history=listOf(HistoryItem(text=chosen.first().title,amount=useQty,date=now,kind="used"),*data.history.toTypedArray())));using=null}){Text("Использовать $useQty")}},dismissButton={TextButton(onClick={using=null}){Text("Отмена")}}) }
+    using?.let { stack ->
+        UseConfirmDialog(
+            itemName = stack.first().title,
+            quantity = useQty,
+            maxQuantity = stack.size,
+            onQuantityChange = { useQty = it },
+            onCancel = { using = null },
+            onUse = {
+                val quantity = useQty.coerceIn(1, stack.size)
+                val chosen = stack.take(quantity)
+                val ids = chosen.map { it.id }.toSet()
+                val now = System.currentTimeMillis()
+                update(
+                    data.copy(
+                        owned = data.owned.map {
+                            if (it.id in ids) it.copy(usedAt = now) else it
+                        },
+                        history = listOf(
+                            HistoryItem(
+                                text = chosen.first().title,
+                                amount = quantity,
+                                date = now,
+                                kind = "used"
+                            ),
+                            *data.history.toTypedArray()
+                        )
+                    )
+                )
+                using = null
+            }
+        )
+    }
 }
 
 
@@ -669,6 +700,161 @@ private fun DeleteDialogImageButton(
         Image(
             painter = painterResource(imageRes),
             contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds
+        )
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = HandjetFont
+        )
+    }
+}
+
+@Composable
+private fun UseConfirmDialog(
+    itemName: String,
+    quantity: Int,
+    maxQuantity: Int,
+    onQuantityChange: (Int) -> Unit,
+    onCancel: () -> Unit,
+    onUse: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            val dialogWidth = minOf(
+                maxWidth * 0.90f,
+                maxHeight * 0.82f * (508f / 456f),
+                360.dp
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(dialogWidth)
+                    .aspectRatio(508f / 456f)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.use_dialog_background),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 28.dp, vertical = 34.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Использовать награду?",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        text = itemName,
+                        color = Color(0xFFA6F5FF),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        text = "Количество экземпляров",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = "$quantity из $maxQuantity",
+                        color = NeonCyan,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = HandjetFont
+                    )
+
+                    if (maxQuantity > 1) {
+                        Slider(
+                            value = quantity.toFloat(),
+                            onValueChange = {
+                                onQuantityChange(
+                                    it.toInt().coerceIn(1, maxQuantity)
+                                )
+                            },
+                            valueRange = 1f..maxQuantity.toFloat(),
+                            steps = (maxQuantity - 2).coerceAtLeast(0),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = NeonCyan,
+                                activeTrackColor = NeonCyan,
+                                inactiveTrackColor = Color(0xFF29465C),
+                                activeTickColor = Color(0xFF071321),
+                                inactiveTickColor = Color(0xFF7895A8)
+                            )
+                        )
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        UseDialogImageButton(
+                            text = "Отмена",
+                            imageRes = R.drawable.cancel_button,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f)
+                        )
+                        UseDialogImageButton(
+                            text = "Использовать",
+                            imageRes = R.drawable.use_button,
+                            onClick = onUse,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UseDialogImageButton(
+    text: String,
+    imageRes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(378f / 74f)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(imageRes),
+            contentDescription = text,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds
         )
