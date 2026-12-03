@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
@@ -1504,25 +1506,37 @@ private fun EditorWindowFrame(
     frameRes: Int = R.drawable.mega_window_frame,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    var measuredBodyHeightPx by remember { mutableStateOf(0) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().imePadding(),
             contentAlignment = Alignment.Center
         ) {
-            val frameWidth = minOf(
+            val maxFrameWidth = minOf(
                 maxWidth * 0.94f,
                 maxHeight * 0.84f * (1060f / 1800f),
                 430.dp
             )
-            val frameHeight = frameWidth * (1800f / 1060f)
+            val maxFrameHeight = maxFrameWidth * (1800f / 1060f)
+
+            val measuredBodyHeight = with(LocalDensity.current) {
+                measuredBodyHeightPx.toDp()
+            }
+            val desiredFrameHeight =
+                if (measuredBodyHeightPx == 0) maxFrameHeight
+                else (measuredBodyHeight + 32.dp) / 0.795f
+
+            val frameHeight = minOf(maxFrameHeight, desiredFrameHeight)
+            val frameWidth = frameHeight * (1060f / 1800f)
 
             Box(
                 modifier = Modifier
                     .width(frameWidth)
-                    .aspectRatio(1060f / 1800f)
+                    .height(frameHeight)
             ) {
                 Image(
                     painter = painterResource(frameRes),
@@ -1562,11 +1576,16 @@ private fun EditorWindowFrame(
 
                     Column(
                         modifier = Modifier
-                            .weight(1f)
                             .fillMaxWidth()
-
-
-                            .padding(vertical = 4.dp),
+                            .heightIn(
+                                max = (frameHeight * 0.795f - 32.dp)
+                                    .coerceAtLeast(80.dp)
+                            )
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 4.dp)
+                            .onSizeChanged {
+                                measuredBodyHeightPx = it.height
+                            },
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                         content = content
                     )
@@ -1630,7 +1649,7 @@ private fun TaskEditorWindowFrame(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().imePadding(),
             contentAlignment = Alignment.Center
         ) {
             val frameWidth = minOf(
@@ -1685,8 +1704,9 @@ private fun TaskEditorWindowFrame(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -1886,7 +1906,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 custom,
                 { custom = it.filter(Char::isDigit) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 label = { Text("Количество скинт") },
                 singleLine = true,
                 colors = pixelFieldColors(),
