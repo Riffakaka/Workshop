@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -48,10 +49,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -1563,8 +1566,8 @@ private fun EditorWindowFrame(
                             .fillMaxWidth()
 
 
-                            .padding(vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                         content = content
                     )
 
@@ -1687,7 +1690,7 @@ private fun TaskEditorWindowFrame(
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                             content = { titleField() }
                         )
 
@@ -1829,14 +1832,37 @@ private fun TaskEditor(
         },
         titleField = {
         Text("Что нужно сделать?", fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(
-            title,
-            { title = it },
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            placeholder = { Text("Например, прочитать главу") },
+        BasicTextField(
+            value = title,
+            onValueChange = { title = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .border(1.dp, PanelBorder, RoundedCornerShape(0.dp))
+                .padding(horizontal = 10.dp),
             singleLine = true,
-            colors = taskTitleFieldColors(),
-            shape = RoundedCornerShape(0.dp)
+            textStyle = TextStyle(
+                color = Color(0xFFE4F2FF),
+                fontSize = 14.sp,
+                fontFamily = HandjetFont
+            ),
+            cursorBrush = SolidColor(NeonCyan),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (title.isEmpty()) {
+                        Text(
+                            "Например, прочитать главу",
+                            color = Color(0xFF9AB4C8),
+                            fontSize = 14.sp,
+                            fontFamily = HandjetFont
+                        )
+                    }
+                    innerTextField()
+                }
+            }
         )
         },
         upperContent = {
@@ -1860,7 +1886,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 custom,
                 { custom = it.filter(Char::isDigit) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 label = { Text("Количество скинт") },
                 singleLine = true,
                 colors = pixelFieldColors(),
