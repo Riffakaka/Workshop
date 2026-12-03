@@ -1123,22 +1123,33 @@ private fun ScreenHeader(title:String,subtitle:String,fg:Color,action:(@Composab
 }
 @Composable
 private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fragmentButtonSurface()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 17.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+    Box(
+        modifier = modifier
+            .width(154.dp)
+            .height(30.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Default.Add, null, modifier = Modifier.size(19.dp), tint = Color.White)
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = HandjetFont,
-            color = Color.White
+        Image(
+            painter = painterResource(R.drawable.add_button_background),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds
         )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(Icons.Default.Add, null, modifier = Modifier.size(19.dp), tint = Color.White)
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = HandjetFont,
+                color = Color.White
+            )
+        }
     }
 }
 
