@@ -1140,8 +1140,6 @@ private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(19.dp), tint = Color.White)
-            Spacer(Modifier.width(5.dp))
             Text(
                 text,
                 fontSize = 17.sp,
@@ -1209,7 +1207,7 @@ private fun EmptyState(
 private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) {
     Box(Modifier.fillMaxWidth().padding(bottom=9.dp)) {
         Image(
-            painter = painterResource(R.drawable.item_panel_background),
+            painter = painterResource(R.drawable.section_panel_background),
             contentDescription = null,
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.FillBounds
