@@ -1334,38 +1334,22 @@ private fun taskMeta(t:TaskItem):String {
 @Composable private fun HistoryScreen(data:AppData,fg:Color,muted:Color,card:Color,search:String,onSearch:(String)->Unit,kind:String,onKind:(String)->Unit,period:String,onPeriod:(String)->Unit) {
     ScreenHeader("История","Все изменения баланса и награды",fg)
     OutlinedTextField(value=search,onValueChange=onSearch,modifier=Modifier.fillMaxWidth(),placeholder={Text("Поиск операций")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(0.dp),colors=pixelFieldColors())
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            HistoryFilterButton("Все", kind == "Все операции", { onKind("Все операции") }, Modifier.weight(1f))
-            HistoryFilterButton("Начисления", kind == "Начисления", { onKind("Начисления") }, Modifier.weight(1f))
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            HistoryFilterButton("Покупки", kind == "Покупки", { onKind("Покупки") }, Modifier.weight(1f))
-            HistoryFilterButton("Использование", kind == "Использование", { onKind("Использование") }, Modifier.weight(1f))
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            HistoryFilterButton("За всё время", period == "За всё время", { onPeriod("За всё время") }, Modifier.weight(1f))
-            HistoryFilterButton("За 7 дней", period == "За 7 дней", { onPeriod("За 7 дней") }, Modifier.weight(1f))
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            HistoryFilterButton("За 30 дней", period == "За 30 дней", { onPeriod("За 30 дней") }, Modifier.weight(1f))
-            HistoryFilterButton("За этот месяц", period == "За этот месяц", { onPeriod("За этот месяц") }, Modifier.weight(1f))
-        }
+        HistoryFilterDropdown(
+            selected = kind,
+            options = listOf("Все операции", "Начисления", "Покупки", "Использование"),
+            onSelect = onKind,
+            modifier = Modifier.weight(1f)
+        )
+        HistoryFilterDropdown(
+            selected = period,
+            options = listOf("За всё время", "За 7 дней", "За 30 дней", "За этот месяц"),
+            onSelect = onPeriod,
+            modifier = Modifier.weight(1f)
+        )
     }
     val now=System.currentTimeMillis();val filtered=data.history.filter { h -> h.text.contains(search,true) && (kind=="Все операции" || (kind=="Начисления"&&h.kind=="earned") || (kind=="Покупки"&&h.kind=="spent") || (kind=="Использование"&&h.kind=="used")) && when(period){"За 7 дней"->now-h.date<7*86400000L;"За 30 дней"->now-h.date<30*86400000L;"За этот месяц"->Calendar.getInstance().run { timeInMillis=now;get(Calendar.MONTH)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.MONTH)&&get(Calendar.YEAR)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.YEAR) };else->true} }.sortedByDescending{it.date}
     Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинт заработано",card,fg,Modifier.weight(1f));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
@@ -1373,27 +1357,64 @@ private fun taskMeta(t:TaskItem):String {
     else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};Text(when(h.kind){"spent"->"−${h.amount}";"used"->"Использовано";else->"+${h.amount}"},color=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple,fontWeight=FontWeight.Bold) } } } }
 }
 @Composable
-private fun HistoryFilterButton(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun HistoryFilterDropdown(
+    selected: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier
-            .height(40.dp)
-            .choiceSurface(selected)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) NeonCyan else Color(0xFFB1C4D8),
-            fontFamily = HandjetFont,
-            maxLines = 1
-        )
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .choiceSurface(selected != options.first())
+                .clickable { expanded = true }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                selected,
+                modifier = Modifier.weight(1f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected != options.first()) NeonCyan else Color(0xFFB1C4D8),
+                fontFamily = HandjetFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = "Выбрать фильтр",
+                tint = NeonCyan
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(Color(0xFF071321))
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            option,
+                            color = if (option == selected) NeonCyan else Color(0xFFB1C4D8),
+                            fontFamily = HandjetFont,
+                            fontWeight = if (option == selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    }
+                )
+            }
+        }
     }
 }
 
