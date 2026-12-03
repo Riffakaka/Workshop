@@ -1749,6 +1749,7 @@ private fun TaskEditorWindowFrame(
     }
 }
 
+@Composable
 private fun TaskEditor(
     existing: TaskItem?,
     onSave: (TaskItem) -> Unit,
