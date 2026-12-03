@@ -543,56 +543,54 @@ private fun Modifier.pixelBackdrop(): Modifier =
         .background(Color(0xFF000105))
         .drawBehind {
             val u = 1.dp.toPx()
+            val w = size.width
+            val h = size.height
+
+            val darkA = Color(0xFF040D16)
+            val darkB = Color(0xFF01040B)
+
+            // Редкие короткие горизонтальные полосы.
+            // Центральная область остаётся визуально спокойной.
             val cellW = 47f * u
             val cellH = 31f * u
-            val cols = (size.width / cellW).toInt() + 2
-            val rows = (size.height / cellH).toInt() + 2
+            val cols = (w / cellW).toInt() + 1
+            val rows = (h / cellH).toInt() + 1
 
-            val deep = Color(0xFF01040B)
-            val dim = Color(0xFF040D16)
-
-            // Короткие нерегулярные полоски вместо сплошной сетки.
             for (row in 0 until rows) {
                 for (col in 0 until cols) {
-                    val seed = (col * 73 + row * 137 + col * row * 19) and 0x7FFFFFFF
+                    val seed =
+                        (col * 73 + row * 137 + col * row * 19) and 0x7FFFFFFF
 
-                    // Не каждая ячейка содержит рисунок.
                     if (seed % 5 == 0 || seed % 7 == 0) {
                         val x = col * cellW + ((seed * 3) % 17) * u
                         val y = row * cellH + ((seed * 7) % 21) * u
-                        val length = (3 + seed % 10) * u
-                        val color = if (seed % 2 == 0) dim else deep
+                        val length = (4 + seed % 10) * u
+                        val color = if (seed % 2 == 0) darkA else darkB
 
-                        drawLine(
-                            color = color,
-                            start = Offset(x, y),
-                            end = Offset(x + length, y),
-                            strokeWidth = (0.8f + (seed % 3) * 0.25f) * u
-                        )
-
-                        // Иногда рядом появляется ещё один короткий фрагмент.
-                        if (seed % 3 == 0) {
-                            val secondX = x + (2 + seed % 5) * u
-                            val secondY = y + (2 + seed % 4) * u
+                        if (x + length <= w && y <= h) {
                             drawLine(
-                                color = deep,
-                                start = Offset(secondX, secondY),
-                                end = Offset(secondX + (2 + seed % 6) * u, secondY),
-                                strokeWidth = 0.8f * u
+                                color = color,
+                                start = Offset(x, y),
+                                end = Offset(x + length, y),
+                                strokeWidth = 1f * u
                             )
                         }
-                    }
 
-                    // Редкие короткие вертикальные штрихи.
-                    if (seed % 11 == 0) {
-                        val x = col * cellW + ((seed * 5) % 29) * u
-                        val y = row * cellH + ((seed * 2) % 17) * u
-                        drawLine(
-                            color = deep,
-                            start = Offset(x, y),
-                            end = Offset(x, y + (2 + seed % 5) * u),
-                            strokeWidth = 0.8f * u
-                        )
+                        // Иногда — вторая короткая полоса рядом.
+                        if (seed % 3 == 0) {
+                            val secondX = x + (5 + seed % 7) * u
+                            val secondY = y + (3 + seed % 5) * u
+                            val secondLength = (3 + seed % 6) * u
+
+                            if (secondX + secondLength <= w && secondY <= h) {
+                                drawLine(
+                                    color = darkB,
+                                    start = Offset(secondX, secondY),
+                                    end = Offset(secondX + secondLength, secondY),
+                                    strokeWidth = 1f * u
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -653,99 +651,208 @@ private fun Modifier.fragmentButtonSurface(enabled: Boolean = true): Modifier =
         val u = 1.dp.toPx()
         val w = size.width
         val h = size.height
+
         val main = if (enabled) Color(0xFFC91DD1) else Color(0xFF49304F)
         val dark = if (enabled) Color(0xFF480C66) else Color(0xFF24182B)
 
-        // Уходящие в глубину квадраты слева и справа.
         val unit = (h * 0.38f).coerceAtLeast(5f * u)
-        for (i in 3 downTo 1) {
-            val side = unit * (1f - i * 0.13f)
-            val shift = (i * 3.5f) * u
-            val shade = dark.copy(alpha = 0.35f + (3 - i) * 0.16f)
+        val inset = unit * 0.76f
+
+        // Боковые квадраты: от крупных внешних к меньшим внутренним.
+        val factors = listOf(0.72f, 0.52f, 0.32f)
+        val alphas = listOf(0.30f, 0.48f, 0.72f)
+
+        for (i in factors.indices) {
+            val side = unit * factors[i]
+            val x = unit * (0.72f - factors[i])
+            val y = (h - side) / 2f
+            val shade = dark.copy(alpha = alphas[i])
 
             drawRect(
-                shade,
-                topLeft = Offset(shift, (h - side) / 2f),
+                color = shade,
+                topLeft = Offset(x, y),
                 size = androidx.compose.ui.geometry.Size(side, side)
             )
             drawRect(
-                shade,
-                topLeft = Offset(w - side - shift, (h - side) / 2f),
+                color = shade,
+                topLeft = Offset(w - x - side, y),
                 size = androidx.compose.ui.geometry.Size(side, side)
             )
         }
 
-        // Основная поверхность.
-        val inset = unit * 0.42f
-        drawRect(
-            brush = Brush.verticalGradient(
-                listOf(main.copy(alpha = 0.88f), main, Color(0xFF9E16B0))
-            ),
-            topLeft = Offset(inset, 0f),
-            size = androidx.compose.ui.geometry.Size(
-                (w - inset * 2f).coerceAtLeast(0f), h
+        // Центральная прямоугольная поверхность.
+        val mainWidth = (w - inset * 2f).coerceAtLeast(0f)
+        if (mainWidth > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(
+                        main.copy(alpha = 0.94f),
+                        main,
+                        Color(0xFF9E16B0)
+                    )
+                ),
+                topLeft = Offset(inset, 0f),
+                size = androidx.compose.ui.geometry.Size(mainWidth, h)
             )
-        )
 
-        // Короткие матричные фрагменты по краям.
-        val matrix = Color(0xFF480C66).copy(alpha = 0.8f)
-        drawLine(matrix, Offset(inset + 4f * u, 3f * u),
-            Offset(inset + 13f * u, 3f * u), 1.2f * u)
-        drawLine(matrix.copy(alpha = 0.55f), Offset(inset + 18f * u, 5f * u),
-            Offset(inset + 18f * u, 9f * u), 1f * u)
-        drawLine(matrix, Offset(w - inset - 15f * u, h - 3f * u),
-            Offset(w - inset - 5f * u, h - 3f * u), 1.2f * u)
+            // Тонкие горизонтальные дорожки растворяются к центру.
+            val track = Color(0xFF480C66)
+            val segment = (10f * u).coerceAtMost(mainWidth * 0.16f)
+
+            if (segment > 0f) {
+                for (i in 0..2) {
+                    val shift = i * 3f * u
+                    val alpha = 0.82f - i * 0.24f
+                    val x1 = inset + 3f * u + shift
+                    val x2 = w - inset - 3f * u - shift
+                    val yTop = (2f + i * 1.5f) * u
+                    val yBottom = h - yTop
+
+                    if (x1 + segment <= w - inset) {
+                        drawLine(
+                            color = track.copy(alpha = alpha),
+                            start = Offset(x1, yTop),
+                            end = Offset(x1 + segment, yTop),
+                            strokeWidth = 1f * u
+                        )
+                    }
+
+                    if (x2 - segment >= inset) {
+                        drawLine(
+                            color = track.copy(alpha = alpha),
+                            start = Offset(x2 - segment, yBottom),
+                            end = Offset(x2, yBottom),
+                            strokeWidth = 1f * u
+                        )
+                    }
+                }
+            }
+        }
     }
 
 private fun Modifier.sectionFrame(selected: Boolean): Modifier =
     this
-        .background(Color(0xFF0C90FF))
+        .background(Color(0xFF000105))
         .drawBehind {
             val u = 1.dp.toPx()
             val w = size.width
             val h = size.height
-            val t = 2.5f * u
 
-            // Фиолетовая рамка с лёгким градиентом.
-            drawRect(
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color(0xFF574CE8),
-                        Color(0xFF8278FF),
-                        Color(0xFF574CE8)
+            // Геометрия: металлическая рамка здесь не нужна.
+            // Фиолетовая рамка отделена от розовой поверхности тёмным зазором.
+            val frame = 2.5f * u
+            val gap = 2.5f * u
+            val inset = frame + gap
+
+            if (w > inset * 4f && h > inset * 4f) {
+                val purple = Color(0xFF740FD9)
+                val violet = Color(0xFF5E1FF2)
+                val surface = Color(0xFFF800DA)
+                val dark = Color(0xFF000105)
+
+                val strength = if (selected) 1f else 0.78f
+
+                // Внешняя фиолетовая рамка.
+                drawRect(
+                    brush = Brush.linearGradient(
+                        listOf(
+                            violet.copy(alpha = strength),
+                            purple,
+                            violet.copy(alpha = strength)
+                        )
                     )
                 )
-            )
 
-            // Синяя внутренняя панель.
-            drawRect(
-                color = Color(0xFF0C90FF),
-                topLeft = Offset(t, t),
-                size = androidx.compose.ui.geometry.Size(
-                    (w - 2 * t).coerceAtLeast(0f),
-                    (h - 2 * t).coerceAtLeast(0f)
+                // Тёмный технологический зазор.
+                drawRect(
+                    color = dark,
+                    topLeft = Offset(frame, frame),
+                    size = androidx.compose.ui.geometry.Size(
+                        w - 2f * frame,
+                        h - 2f * frame
+                    )
                 )
-            )
 
-            // Голубой край.
-            drawRect(
-                color = Color(0xFF1CADFC).copy(alpha = if (selected) 0.95f else 0.65f),
-                topLeft = Offset(t, t),
-                size = androidx.compose.ui.geometry.Size(
-                    (w - 2 * t).coerceAtLeast(0f),
-                    (h - 2 * t).coerceAtLeast(0f)
-                ),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8f * u)
-            )
+                // Основная розовая поверхность.
+                drawRect(
+                    color = surface,
+                    topLeft = Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(
+                        w - 2f * inset,
+                        h - 2f * inset
+                    )
+                )
 
-            // Короткие матричные следы — только возле рамки.
-            val traceA = Color(0xFF040D16).copy(alpha = 0.8f)
-            val traceB = Color(0xFF01040B).copy(alpha = 0.9f)
+                // Тонкий внутренний фиолетовый контур.
+                drawRect(
+                    color = violet.copy(alpha = if (selected) 0.95f else 0.7f),
+                    topLeft = Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(
+                        w - 2f * inset,
+                        h - 2f * inset
+                    ),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 0.8f * u
+                    )
+                )
 
-            drawLine(traceA, Offset(5f * u, 0f), Offset(12f * u, 0f), 1f * u)
-            drawLine(traceB, Offset(15f * u, 1f * u), Offset(15f * u, 3f * u), 1f * u)
-            drawLine(traceB, Offset(w - 17f * u, h - 1f * u), Offset(w - 8f * u, h - 1f * u), 1f * u)
-            drawLine(traceA, Offset(w - 5f * u, h - 4f * u), Offset(w - 5f * u, h - 2f * u), 1f * u)
+                // Верхние дорожки: короткие, расположены у края.
+                val topY = inset + 3f * u
+                val traceAlpha = if (selected) 0.9f else 0.58f
+
+                drawLine(
+                    purple.copy(alpha = traceAlpha),
+                    Offset(inset + 5f * u, topY),
+                    Offset(inset + 19f * u, topY),
+                    1.5f * u
+                )
+                drawLine(
+                    violet.copy(alpha = traceAlpha),
+                    Offset(inset + 22f * u, topY),
+                    Offset(inset + 22f * u, topY + 5f * u),
+                    1.2f * u
+                )
+                drawLine(
+                    purple.copy(alpha = traceAlpha * 0.7f),
+                    Offset(w - inset - 5f * u, topY),
+                    Offset(w - inset - 18f * u, topY),
+                    1.4f * u
+                )
+
+                // Нижние дорожки.
+                val bottomY = h - inset - 3f * u
+
+                drawLine(
+                    violet.copy(alpha = traceAlpha),
+                    Offset(inset + 6f * u, bottomY),
+                    Offset(inset + 17f * u, bottomY),
+                    1.4f * u
+                )
+                drawLine(
+                    purple.copy(alpha = traceAlpha * 0.75f),
+                    Offset(inset + 20f * u, bottomY),
+                    Offset(inset + 20f * u, bottomY - 5f * u),
+                    1.1f * u
+                )
+                drawLine(
+                    violet.copy(alpha = traceAlpha),
+                    Offset(w - inset - 6f * u, bottomY),
+                    Offset(w - inset - 20f * u, bottomY),
+                    1.4f * u
+                )
+
+                // Небольшие геометрические фрагменты рамки.
+                drawRect(
+                    violet,
+                    Offset(w * 0.17f, 0f),
+                    androidx.compose.ui.geometry.Size(13f * u, 1.5f * u)
+                )
+                drawRect(
+                    purple,
+                    Offset(w * 0.76f, h - 1.5f * u),
+                    androidx.compose.ui.geometry.Size(11f * u, 1.5f * u)
+                )
+            }
         }
 
 private fun Modifier.metalGlitchPanel(
@@ -756,135 +863,245 @@ private fun Modifier.metalGlitchPanel(
         val u = 1.dp.toPx()
         val w = size.width
         val h = size.height
-        val t = 5f * u
+        val t = 8f * u
 
-        if (w > t * 8 && h > t * 8) {
-            val metal = Brush.verticalGradient(
-                listOf(
-                    Color(0xFFFFFFFF),
-                    Color(0xFF32E3EB),
-                    Color(0xFFB1FDFD),
-                    Color(0xFF0ECFEE),
-                    Color(0xFFFFFFFF)
-                )
-            )
-
-            // Цельная металлическая основа.
-            drawRect(metal)
-
-            // Внутренняя поверхность.
-            drawRect(
-                color = fill,
-                topLeft = Offset(t, t),
-                size = androidx.compose.ui.geometry.Size(w - 2 * t, h - 2 * t)
-            )
-
-            // Аккуратные смещённые фрагменты по периметру.
-            drawRect(
-                Color.White,
-                topLeft = Offset(w * 0.16f, 0f),
-                size = androidx.compose.ui.geometry.Size(w * 0.12f, 2f * u)
-            )
-            drawRect(
-                Color(0xFF32E3EB),
-                topLeft = Offset(w * 0.70f, 1f * u),
-                size = androidx.compose.ui.geometry.Size(w * 0.10f, 2f * u)
-            )
-            drawRect(
-                Color(0xFFB1FDFD),
-                topLeft = Offset(w - 2f * u, h * 0.28f),
-                size = androidx.compose.ui.geometry.Size(2f * u, h * 0.11f)
-            )
-            drawRect(
-                Color(0xFF0ECFEE),
-                topLeft = Offset(0f, h * 0.65f),
-                size = androidx.compose.ui.geometry.Size(2f * u, h * 0.12f)
-            )
-            drawRect(
-                Color.White,
-                topLeft = Offset(w * 0.42f, h - 2f * u),
-                size = androidx.compose.ui.geometry.Size(w * 0.14f, 2f * u)
-            )
-
+        if (w > t * 6f && h > t * 6f) {
+            val white = Color(0xFFFFFFFF)
+            val metalCyan = Color(0xFF32E3EB)
+            val paleCyan = Color(0xFFB1FDFD)
+            val deepCyan = Color(0xFF0ECFEE)
             val pink = Color(0xFFCF23DB)
             val cyan = Color(0xFF45C5C8)
 
-            // Внутренние цветные грани.
-            drawLine(
-                pink,
-                Offset(t + 5f * u, t + 1.5f * u),
-                Offset(w - t - 5f * u, t + 1.5f * u),
-                1.5f * u
-            )
-            drawLine(
-                cyan,
-                Offset(t + 5f * u, h - t - 1.5f * u),
-                Offset(w - t - 5f * u, h - t - 1.5f * u),
-                1.5f * u
+            val metal = Brush.verticalGradient(
+                listOf(
+                    white,
+                    paleCyan,
+                    metalCyan,
+                    deepCyan,
+                    paleCyan,
+                    white
+                )
             )
 
-            // Четыре угла: линии становятся короче и прозрачнее к центру.
+            // Основной цельный металлический контур.
+            drawRect(brush = metal)
+
+            // Внутренняя поверхность строго внутри металлической рамки.
+            drawRect(
+                color = fill,
+                topLeft = Offset(t, t),
+                size = androidx.compose.ui.geometry.Size(
+                    w - 2f * t,
+                    h - 2f * t
+                )
+            )
+
+            // Дополнительные металлические пластины.
+            // Смещения намеренные: контур остаётся визуально цельным.
+            drawRect(
+                white,
+                Offset(w * 0.13f, 0f),
+                androidx.compose.ui.geometry.Size(w * 0.16f, 2.2f * u)
+            )
+            drawRect(
+                metalCyan,
+                Offset(w * 0.69f, 1.2f * u),
+                androidx.compose.ui.geometry.Size(w * 0.13f, 2f * u)
+            )
+            drawRect(
+                paleCyan,
+                Offset(w - 2.2f * u, h * 0.22f),
+                androidx.compose.ui.geometry.Size(2.2f * u, h * 0.14f)
+            )
+            drawRect(
+                deepCyan,
+                Offset(0f, h * 0.63f),
+                androidx.compose.ui.geometry.Size(2.2f * u, h * 0.13f)
+            )
+            drawRect(
+                white,
+                Offset(w * 0.39f, h - 2.2f * u),
+                androidx.compose.ui.geometry.Size(w * 0.17f, 2.2f * u)
+            )
+
+            // Второй внутренний контур.
+            val topGradient = Brush.horizontalGradient(
+                listOf(
+                    pink,
+                    Color(0xFFE34BEA),
+                    pink.copy(alpha = 0.92f)
+                ),
+                startX = t,
+                endX = w - t
+            )
+            val bottomGradient = Brush.horizontalGradient(
+                listOf(
+                    cyan.copy(alpha = 0.92f),
+                    Color(0xFF69E0DF),
+                    cyan
+                ),
+                startX = t,
+                endX = w - t
+            )
+
+            drawLine(
+                brush = topGradient,
+                start = Offset(t + 2f * u, t + 1.5f * u),
+                end = Offset(w - t - 2f * u, t + 1.5f * u),
+                strokeWidth = 2.2f * u
+            )
+            drawLine(
+                brush = bottomGradient,
+                start = Offset(t + 2f * u, h - t - 1.5f * u),
+                end = Offset(w - t - 2f * u, h - t - 1.5f * u),
+                strokeWidth = 2.2f * u
+            )
+
+            // Короткие цветные сегменты на боковых гранях.
+            drawLine(
+                pink.copy(alpha = 0.9f),
+                Offset(t + 1.5f * u, t + 5f * u),
+                Offset(t + 1.5f * u, h * 0.24f),
+                1.8f * u
+            )
+            drawLine(
+                cyan.copy(alpha = 0.9f),
+                Offset(w - t - 1.5f * u, h * 0.72f),
+                Offset(w - t - 1.5f * u, h - t - 5f * u),
+                1.8f * u
+            )
+
+            // Электронные дорожки сверху.
+            // Они затухают до входа в центральную область.
+            val topY = t + 5f * u
+            val topTracks = listOf(
+                Triple(0.0f, 0.19f, 2.2f),
+                Triple(0.0f, 0.13f, 1.7f),
+                Triple(1.0f, 0.09f, 1.3f)
+            )
+
+            for ((i, track) in topTracks.withIndex()) {
+                val startX = t + (7f + i * 4f) * u
+                val endX = w * track.second
+                val y = topY + i * 3.5f * u
+                val alpha = 0.85f - i * 0.19f
+                val color = pink.copy(alpha = alpha)
+
+                drawLine(
+                    color,
+                    Offset(startX, y),
+                    Offset(endX, y),
+                    track.third * u
+                )
+                drawLine(
+                    color.copy(alpha = alpha * 0.7f),
+                    Offset(endX, y),
+                    Offset(endX, y + (5f + i * 2f) * u),
+                    1.3f * u
+                )
+                drawLine(
+                    color.copy(alpha = alpha * 0.38f),
+                    Offset(endX, y + (5f + i * 2f) * u),
+                    Offset(endX + 10f * u, y + (5f + i * 2f) * u),
+                    1f * u
+                )
+            }
+
+            // Зеркальные верхние дорожки справа.
+            for (i in 0..1) {
+                val startX = w - t - (7f + i * 5f) * u
+                val endX = w * (0.84f - i * 0.07f)
+                val y = topY + i * 4f * u
+                val alpha = 0.78f - i * 0.2f
+
+                drawLine(
+                    pink.copy(alpha = alpha),
+                    Offset(startX, y),
+                    Offset(endX, y),
+                    (2f - i * 0.5f) * u
+                )
+                drawLine(
+                    pink.copy(alpha = alpha * 0.55f),
+                    Offset(endX, y),
+                    Offset(endX, y + 7f * u),
+                    1.1f * u
+                )
+            }
+
+            // Электронные дорожки снизу.
+            val bottomY = h - t - 5f * u
+
             for (i in 0..2) {
-                val alpha = 0.42f - i * 0.12f
-                val offset = (8f + i * 5f) * u
-                val length = (23f - i * 5f) * u
-                val stroke = (2.6f - i * 0.65f) * u
+                val startX = t + (8f + i * 5f) * u
+                val endX = w * (0.15f + i * 0.055f)
+                val y = bottomY - i * 3.5f * u
+                val alpha = 0.82f - i * 0.19f
 
-                // Верхний левый — розовый.
-                drawLine(
-                    pink.copy(alpha = alpha),
-                    Offset(t + offset, t + 5f * u + i * 3f * u),
-                    Offset(t + offset + length, t + 5f * u + i * 3f * u),
-                    stroke
-                )
-                drawLine(
-                    pink.copy(alpha = alpha * 0.8f),
-                    Offset(t + 5f * u + i * 3f * u, t + offset),
-                    Offset(t + 5f * u + i * 3f * u, t + offset + length),
-                    stroke
-                )
-
-                // Верхний правый — голубой.
                 drawLine(
                     cyan.copy(alpha = alpha),
-                    Offset(w - t - offset, t + 5f * u + i * 3f * u),
-                    Offset(w - t - offset - length, t + 5f * u + i * 3f * u),
-                    stroke
+                    Offset(startX, y),
+                    Offset(endX, y),
+                    (2.2f - i * 0.35f) * u
                 )
                 drawLine(
-                    cyan.copy(alpha = alpha * 0.8f),
-                    Offset(w - t - 5f * u - i * 3f * u, t + offset),
-                    Offset(w - t - 5f * u - i * 3f * u, t + offset + length),
-                    stroke
+                    cyan.copy(alpha = alpha * 0.65f),
+                    Offset(endX, y),
+                    Offset(endX, y - 7f * u),
+                    1.2f * u
                 )
+                drawLine(
+                    cyan.copy(alpha = alpha * 0.3f),
+                    Offset(endX, y - 7f * u),
+                    Offset(endX + 9f * u, y - 7f * u),
+                    1f * u
+                )
+            }
 
-                // Нижний левый — голубой.
+            // Зеркальные нижние дорожки справа.
+            for (i in 0..1) {
+                val startX = w - t - (8f + i * 5f) * u
+                val endX = w * (0.85f - i * 0.07f)
+                val y = bottomY - i * 4f * u
+                val alpha = 0.78f - i * 0.2f
+
                 drawLine(
                     cyan.copy(alpha = alpha),
-                    Offset(t + offset, h - t - 5f * u - i * 3f * u),
-                    Offset(t + offset + length, h - t - 5f * u - i * 3f * u),
-                    stroke
+                    Offset(startX, y),
+                    Offset(endX, y),
+                    (2f - i * 0.5f) * u
                 )
                 drawLine(
-                    cyan.copy(alpha = alpha * 0.8f),
-                    Offset(t + 5f * u + i * 3f * u, h - t - offset),
-                    Offset(t + 5f * u + i * 3f * u, h - t - offset - length),
-                    stroke
+                    cyan.copy(alpha = alpha * 0.55f),
+                    Offset(endX, y),
+                    Offset(endX, y - 7f * u),
+                    1.1f * u
                 )
+            }
 
-                // Нижний правый — розовый.
-                drawLine(
-                    pink.copy(alpha = alpha),
-                    Offset(w - t - offset, h - t - 5f * u - i * 3f * u),
-                    Offset(w - t - offset - length, h - t - 5f * u - i * 3f * u),
-                    stroke
-                )
-                drawLine(
-                    pink.copy(alpha = alpha * 0.8f),
-                    Offset(w - t - 5f * u - i * 3f * u, h - t - offset),
-                    Offset(w - t - 5f * u - i * 3f * u, h - t - offset - length),
-                    stroke
-                )
+            // Тихие матричные артефакты: только короткие горизонтальные штрихи.
+            val darkA = Color(0xFF040D16)
+            val darkB = Color(0xFF01040B)
+            val cell = 23f * u
+            val rows = (h / cell).toInt().coerceAtMost(90)
+
+            for (row in 1 until rows) {
+                val seed = (row * 73 + row * row * 19) and 0x7FFFFFFF
+
+                if (seed % 3 == 0 || seed % 7 == 0) {
+                    val y = t + (row * cell) % (h - 2f * t)
+                    val x = t + (seed % 31) * u
+                    val length = (4 + seed % 13) * u
+
+                    if (x + length < w - t) {
+                        drawLine(
+                            if (seed % 2 == 0) darkA else darkB,
+                            Offset(x, y),
+                            Offset(x + length, y),
+                            1f * u
+                        )
+                    }
+                }
             }
         }
     }
