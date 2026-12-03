@@ -1462,26 +1462,31 @@ private fun taskTitleFieldColors() = OutlinedTextFieldDefaults.colors(
 
 @Composable
 private fun PixelChoice(
-    selected:Boolean,
-    text:String,
-    onClick:()->Unit,
-    compact:Boolean=false
+    selected: Boolean,
+    text: String,
+    onClick: () -> Unit,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        Modifier
+        modifier
+            .fillMaxWidth()
+            .height(42.dp)
             .choiceSurface(selected)
-            .clickable(onClick=onClick)
+            .clickable(onClick = onClick)
             .padding(
-                horizontal=if(compact) 8.dp else 11.dp,
-                vertical=if(compact) 6.dp else 8.dp
-            )
+                horizontal = if (compact) 3.dp else 8.dp,
+                vertical = 8.dp
+            ),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text,
-            fontSize=if(compact) 11.sp else 13.sp,
-            fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium,
-            color=if(selected) NeonCyan else Color(0xFFB1C4D8),
-            fontFamily=HandjetFont
+            fontSize = if (compact) 11.sp else 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) NeonCyan else Color(0xFFB1C4D8),
+            fontFamily = HandjetFont,
+            maxLines = 1
         )
     }
 }
@@ -1527,8 +1532,8 @@ private fun EditorWindowFrame(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            start = frameWidth * 0.075f,
-                            end = frameWidth * 0.075f,
+                            start = frameWidth * 0.10f,
+                            end = frameWidth * 0.10f,
                             top = frameHeight * 0.065f,
                             bottom = frameHeight * 0.025f
                         )
@@ -1648,8 +1653,8 @@ private fun TaskEditorWindowFrame(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            start = frameWidth * 0.075f,
-                            end = frameWidth * 0.075f,
+                            start = frameWidth * 0.095f,
+                            end = frameWidth * 0.095f,
                             top = frameHeight * 0.085f,
                             bottom = frameHeight * 0.025f
                         ),
@@ -1678,10 +1683,11 @@ private fun TaskEditorWindowFrame(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                             content = { titleField() }
                         )
 
@@ -1783,7 +1789,6 @@ private fun TaskEditor(
     var reminderTime by remember(existing?.id) {
         mutableStateOf(existing?.reminderTime ?: "09:00")
     }
-    var expanded by remember(existing?.id) { mutableStateOf(false) }
 
     TaskEditorWindowFrame(
         title = if (existing == null) "НОВАЯ ЗАДАЧА" else "РЕДАКТИРОВАНИЕ ЗАДАЧИ",
@@ -1836,13 +1841,17 @@ private fun TaskEditor(
         },
         upperContent = {
         Text("Награда", fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             listOf("5", "10", "25", "Своя").forEach {
                 PixelChoice(
                     selected = worth == it,
                     text = if (it == "Своя") "Своя" else skintAmount(it.toInt()),
                     onClick = { worth = it },
-                    compact = true
+                    compact = true,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -1860,7 +1869,10 @@ private fun TaskEditor(
         }
 
         Text("Когда", fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             listOf("В любое время", "Сегодня", "Завтра", "Выбрать дату").forEach { label ->
                 PixelChoice(
                     selected = whenLabel == label,
@@ -1870,6 +1882,7 @@ private fun TaskEditor(
                         else -> label
                     },
                     compact = true,
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         whenLabel = label
                         if (label == "Выбрать дату") {
@@ -1896,48 +1909,85 @@ private fun TaskEditor(
         }
         },
         repeatControl = {
-        Text("Повтор", fontWeight = FontWeight.SemiBold, color = NeonCyan)
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(0.72f).height(42.dp),
-                shape = RoundedCornerShape(0.dp),
-                border = null,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = NeonCyan
-                )
+            Text(
+                "Повтор",
+                fontWeight = FontWeight.SemiBold,
+                color = NeonCyan
+            )
+
+            val repeatOptions = listOf(
+                "Никогда",
+                "Каждый день",
+                "По будням",
+                "Каждую неделю",
+                "Каждые несколько дней"
+            )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(repeat, color = NeonCyan)
-                Icon(Icons.Default.ArrowDropDown, null, tint = NeonCyan)
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                listOf(
-                    "Никогда",
-                    "Каждый день",
-                    "По будням",
-                    "Каждую неделю",
-                    "Каждые несколько дней"
-                ).forEach {
-                    DropdownMenuItem(
-                        text = { Text(it) },
-                        onClick = {
-                            repeat = it
-                            expanded = false
-                        }
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    repeatOptions.take(3).forEach { option ->
+                        PixelChoice(
+                            selected = repeat == option,
+                            text = option,
+                            onClick = { repeat = option },
+                            compact = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    repeatOptions.drop(3).forEach { option ->
+                        PixelChoice(
+                            selected = repeat == option,
+                            text = option,
+                            onClick = { repeat = option },
+                            compact = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
-        }
         },
         lowerContent = {
-        if (repeat == "Каждые несколько дней") {
+        val showInterval = repeat == "Каждые несколько дней"
+        val showTimes = repeat != "Никогда"
+
+        if (showInterval && showTimes) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedTextField(
+                    interval,
+                    { interval = it.filter(Char::isDigit) },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    label = { Text("Интервал, дней", fontSize = 10.sp) },
+                    singleLine = true,
+                    colors = pixelFieldColors(),
+                    shape = RoundedCornerShape(0.dp)
+                )
+
+                OutlinedTextField(
+                    times,
+                    { times = it.filter(Char::isDigit) },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    label = { Text("Раз за цикл", fontSize = 10.sp) },
+                    singleLine = true,
+                    colors = pixelFieldColors(),
+                    shape = RoundedCornerShape(0.dp)
+                )
+            }
+        } else if (showInterval) {
             OutlinedTextField(
                 interval,
                 { interval = it.filter(Char::isDigit) },
@@ -1947,9 +1997,7 @@ private fun TaskEditor(
                 colors = pixelFieldColors(),
                 shape = RoundedCornerShape(0.dp)
             )
-        }
-
-        if (repeat != "Никогда") {
+        } else if (showTimes) {
             OutlinedTextField(
                 times,
                 { times = it.filter(Char::isDigit) },
@@ -2036,28 +2084,29 @@ private fun RewardEditor(
             )
         }
     ) {
-        Text("Что тебе хочется получить?", fontWeight = FontWeight.SemiBold)
+        Text("Что тебе хочется получить?", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
         OutlinedTextField(
             title,
             { title = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             placeholder = { Text("Например, одна глава манги") },
             singleLine = true,
             colors = pixelFieldColors(),
             shape = RoundedCornerShape(0.dp)
         )
 
-        Text("Цена в скинтах", fontWeight = FontWeight.SemiBold)
+        Text("Цена в скинтах", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
         OutlinedTextField(
             price,
             { price = it.filter(Char::isDigit) },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             singleLine = true,
             colors = pixelFieldColors(),
             shape = RoundedCornerShape(0.dp)
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Лимит покупок", modifier = Modifier.weight(1f))
+            Text("Лимит покупок", modifier = Modifier.weight(1f), color = Color(0xFFE4F2FF))
             Switch(
                 limited,
                 { limited = it },
@@ -2076,6 +2125,7 @@ private fun RewardEditor(
             OutlinedTextField(
                 limit,
                 { limit = it.filter(Char::isDigit) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 label = { Text("Количество покупок") },
                 singleLine = true,
                 colors = pixelFieldColors(),
@@ -2083,15 +2133,15 @@ private fun RewardEditor(
             )
         }
 
-        Text("Инвентарь", fontWeight = FontWeight.SemiBold)
+        Text("Инвентарь", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
         Text(
             "После покупки награда появится в инвентаре, где можно отметить её использование.",
-            fontSize = 11.sp,
-            color = Color.Gray
+            fontSize = 12.sp,
+            color = Color(0xFFB1C4D8)
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Переместить в инвентарь", modifier = Modifier.weight(1f))
+            Text("Переместить в инвентарь", modifier = Modifier.weight(1f), color = Color(0xFFE4F2FF))
             Switch(
                 use,
                 { use = it },
