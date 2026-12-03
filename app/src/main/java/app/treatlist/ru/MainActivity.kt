@@ -523,24 +523,15 @@ private fun WorkshopApp() {
     }
 
     removingReward?.let { reward ->
-        AlertDialog(
-            onDismissRequest = { removingReward = null },
-            title = { Text("Удалить награду?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(reward.title, fontWeight = FontWeight.Bold, color = Purple)
-                    Text("Награда будет удалена из магазина. Уже полученные экземпляры в инвентаре не затрагиваются.")
-                }
+        DeleteConfirmDialog(
+            title = "Удалить награду?",
+            itemName = reward.title,
+            message = "Награда будет удалена из магазина. Уже полученные экземпляры в инвентаре не затрагиваются.",
+            onDelete = {
+                update(data.copy(rewards = data.rewards.filterNot { it.id == reward.id }))
+                removingReward = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    update(data.copy(rewards = data.rewards.filterNot { it.id == reward.id }))
-                    removingReward = null
-                }) { Text("Да, удалить") }
-            },
-            dismissButton = {
-                TextButton(onClick = { removingReward = null }) { Text("Отмена") }
-            }
+            onCancel = { removingReward = null }
         )
     }
 
@@ -549,8 +540,146 @@ private fun WorkshopApp() {
         val remaining = max(1,maxCount-task.completedCount)
         AlertDialog(onDismissRequest={completing=null},title={Text("Подтвердить выполнение?")},text={Column { Text(task.title); if(maxCount>1) { Text("Уже выполнено: ${task.completedCount} из $maxCount",modifier=Modifier.padding(top=12.dp)); Text("$completionQty из $remaining сейчас",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(remaining>1) Slider(value=completionQty.toFloat(),onValueChange={completionQty=it.toInt().coerceIn(1,remaining)},valueRange=1f..remaining.toFloat(),steps=(remaining-2).coerceAtLeast(0)) }; Text("Будет начислено: ${skintAmount(task.coins*completionQty)}",color=Color(0xFF17A5FF),fontWeight=FontWeight.Bold) } },confirmButton={TextButton(onClick={ val qty=completionQty.coerceIn(1,remaining);val now=System.currentTimeMillis();val changed=task.copy(completedCount=task.completedCount+qty,lastCompletedAt=now,cycleStartedAt=task.cycleStartedAt?:now);update(data.copy(coins=data.coins+task.coins*qty,tasks=data.tasks.map{if(it.id==task.id)changed else it},history=listOf(HistoryItem(text=if(qty>1) "${task.title} × $qty" else task.title,amount=task.coins*qty,date=now,kind="earned"),*data.history.toTypedArray())));completing=null }){Text("Подтвердить")}},dismissButton={TextButton(onClick={completing=null}){Text("Отмена")}})
     }
-    deleting?.let { task -> AlertDialog(onDismissRequest={deleting=null},title={Text("Удалить задачу?")},text={Text("Ты точно хочешь удалить эту задачу?")},confirmButton={TextButton(onClick={update(data.copy(tasks=data.tasks.filterNot{it.id==task.id}));deleting=null}){Text("Да, удалить")}},dismissButton={TextButton(onClick={deleting=null}){Text("Нет")}}) }
+    deleting?.let { task ->
+        DeleteConfirmDialog(
+            title = "Удалить задачу?",
+            itemName = task.title,
+            message = "Ты точно хочешь удалить эту задачу?",
+            onDelete = {
+                update(data.copy(tasks = data.tasks.filterNot { it.id == task.id }))
+                deleting = null
+            },
+            onCancel = { deleting = null }
+        )
+    }
     using?.let { stack -> AlertDialog(onDismissRequest={using=null},title={Text("Использовать награду")},text={Column { Text(stack.first().title); Text("$useQty из ${stack.size}",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(stack.size>1) Slider(value=useQty.toFloat(),onValueChange={useQty=it.toInt().coerceIn(1,stack.size)},valueRange=1f..stack.size.toFloat(),steps=(stack.size-2).coerceAtLeast(0)) }},confirmButton={TextButton(onClick={val chosen=stack.take(useQty);val ids=chosen.map{it.id}.toSet();val now=System.currentTimeMillis();update(data.copy(owned=data.owned.map{if(it.id in ids)it.copy(usedAt=now) else it},history=listOf(HistoryItem(text=chosen.first().title,amount=useQty,date=now,kind="used"),*data.history.toTypedArray())));using=null}){Text("Использовать $useQty")}},dismissButton={TextButton(onClick={using=null}){Text("Отмена")}}) }
+}
+
+
+@Composable
+private fun DeleteConfirmDialog(
+    title: String,
+    itemName: String,
+    message: String,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            val dialogWidth = minOf(
+                maxWidth * 0.90f,
+                maxHeight * 0.82f * (508f / 456f),
+                360.dp
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(dialogWidth)
+                    .aspectRatio(508f / 456f)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.delete_dialog_background),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 28.dp, vertical = 34.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        text = itemName,
+                        color = Color(0xFFA6F5FF),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        text = message,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 16.sp,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.weight(1f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DeleteDialogImageButton(
+                            text = "Отмена",
+                            imageRes = R.drawable.cancel_button,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f)
+                        )
+                        DeleteDialogImageButton(
+                            text = "Удалить",
+                            imageRes = R.drawable.delete_button,
+                            onClick = onDelete,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeleteDialogImageButton(
+    text: String,
+    imageRes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(378f / 74f)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(imageRes),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds
+        )
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = HandjetFont
+        )
+    }
 }
 
 private fun Modifier.pixelBackdrop(): Modifier =
