@@ -2232,31 +2232,40 @@ private fun TaskEditorWindowFrame(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .verticalScroll(rememberScrollState())
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            content = { titleField() }
-                        )
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(
+                                    min = (frameHeight * 0.795f - 32.dp)
+                                        .coerceAtLeast(80.dp)
+                                ),
+                            verticalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                content = { titleField() }
+                            )
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            content = upperContent
-                        )
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                content = upperContent
+                            )
 
-                        Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(4.dp))
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            content = { repeatControl() }
-                        )
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                content = { repeatControl() }
+                            )
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            content = lowerContent
-                        )
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                content = lowerContent
+                            )
+                        }
                     }
                     }
 
@@ -2668,7 +2677,7 @@ private fun RewardEditor(
         OutlinedTextField(
             title,
             { title = it },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             textStyle = TextStyle(
                 color = Color(0xFFE4F2FF),
                 fontSize = 8.sp,
