@@ -49,6 +49,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -1391,131 +1393,465 @@ private fun PixelChoice(
     }
 }
 
-@Composable private fun TaskEditor(existing:TaskItem?,onSave:(TaskItem)->Unit,onCancel:()->Unit,onReminder:()->Unit) {
-    val context= LocalContext.current
-    var title by remember(existing?.id){mutableStateOf(existing?.title?:"")};var worth by remember(existing?.id){mutableStateOf(if(existing==null||existing.coins in listOf(5,10,25)) existing?.coins?.toString()?:"10" else "Своя")};var custom by remember(existing?.id){mutableStateOf(existing?.coins?.toString()?:"10")}
-    var whenLabel by remember(existing?.id){mutableStateOf(existing?.whenLabel?:"В любое время")};var date by remember(existing?.id){mutableStateOf(existing?.date)};var repeat by remember(existing?.id){mutableStateOf(existing?.repeat?:"Никогда")};var interval by remember(existing?.id){mutableStateOf((existing?.intervalDays?:2).toString())};var times by remember(existing?.id){mutableStateOf((existing?.timesPerDay?:1).toString())};var reminder by remember(existing?.id){mutableStateOf(existing?.reminder?:false)};var reminderTime by remember(existing?.id){mutableStateOf(existing?.reminderTime?:"09:00")}
-    AlertDialog(
-        modifier=Modifier.border(
-            2.dp,
-            Brush.linearGradient(listOf(Color(0xFFE2EAF5), NeonViolet, Color(0xFF8299B7))),
-            RoundedCornerShape(0.dp)
-        ),
-        shape=RoundedCornerShape(0.dp),
-        containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),onDismissRequest=onCancel,title={
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(
-                    if(existing==null) "НОВАЯ ЗАДАЧА" else "РЕДАКТИРОВАНИЕ ЗАДАЧИ",
-                    fontSize=25.sp,
-                    fontWeight=FontWeight.Bold,
-                    fontFamily=HandjetFont,
-                    color=NeonCyan
+@Composable
+private fun EditorWindowFrame(
+    title: String,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    saveEnabled: Boolean,
+    saveText: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val frameWidth = minOf(
+                maxWidth * 0.94f,
+                maxHeight * 0.84f * (606f / 872f),
+                430.dp
+            )
+            val frameHeight = frameWidth * (872f / 606f)
+
+            Box(
+                modifier = Modifier
+                    .width(frameWidth)
+                    .aspectRatio(606f / 872f)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.window_frame),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
                 )
-                Box(
-                    Modifier.fillMaxWidth().height(3.dp)
-                        .background(Brush.horizontalGradient(listOf(NeonCyan, NeonViolet, Color.Transparent)))
-                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = frameWidth * 0.075f,
+                            end = frameWidth * 0.075f,
+                            top = frameHeight * 0.065f,
+                            bottom = frameHeight * 0.025f
+                        )
+                ) {
+                    Text(
+                        title,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = HandjetFont,
+                        color = NeonCyan
+                    )
+
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(NeonCyan, NeonViolet, Color.Transparent)
+                                )
+                            )
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(frameHeight * 0.115f),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onSave,
+                            enabled = saveEnabled,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(0.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = NeonCyan,
+                                disabledContentColor = Color(0xFF52677D)
+                            )
+                        ) {
+                            Text(
+                                saveText,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(0.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = NeonViolet
+                            )
+                        ) {
+                            Text("Отмена", fontSize = 13.sp)
+                        }
+                    }
+                }
             }
-        },text={Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Что нужно сделать?",fontWeight=FontWeight.SemiBold);OutlinedTextField(title,{title=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Например, прочитать главу")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-        Text("Награда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("5","10","25","Своя").forEach{PixelChoice(selected=worth==it,text=if(it=="Своя")"Своя" else "$it скинт",onClick={worth=it})}}
-        if(worth=="Своя") OutlinedTextField(custom,{custom=it.filter(Char::isDigit)},label={Text("Количество скинт")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-        Text("Когда",fontWeight=FontWeight.SemiBold);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("В любое время","Сегодня","Завтра","Выбрать дату").forEach{label->PixelChoice(selected=whenLabel==label,text=when(label){"В любое время"->"Любое";"Выбрать дату"->"Дата";else->label},onClick={whenLabel=label;if(label=="Выбрать дату"){val c=Calendar.getInstance();DatePickerDialog(context,{_,y,m,d->date=String.format("%04d-%02d-%02d",y,m+1,d)},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()}},compact=true)}}
-        if(date!=null&&whenLabel=="Выбрать дату") Text("Дата: $date",color=Purple)
-        Text("Повтор",fontWeight=FontWeight.SemiBold);var expanded by remember{mutableStateOf(false)};Box { OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()){Text(repeat);Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded,{expanded=false}){listOf("Никогда","Каждый день","По будням","Каждую неделю","Каждые несколько дней").forEach{DropdownMenuItem(text={Text(it)},onClick={repeat=it;expanded=false})}} }
-        if(repeat=="Каждые несколько дней") OutlinedTextField(interval,{interval=it.filter(Char::isDigit)},label={Text("Каждые N дней")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-        if(repeat!="Никогда") OutlinedTextField(times,{times=it.filter(Char::isDigit)},label={Text("Сколько раз за цикл")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-        Row(verticalAlignment=Alignment.CenterVertically){Text("Напоминание",modifier=Modifier.weight(1f),fontWeight=FontWeight.SemiBold);Switch(reminder,{reminder=it;if(it)onReminder()},colors=SwitchDefaults.colors(checkedThumbColor=Color(0xFF03111C),checkedTrackColor=NeonCyan,checkedBorderColor=NeonCyan,uncheckedThumbColor=Color(0xFF8299B2),uncheckedTrackColor=Color(0xFF172A40),uncheckedBorderColor=PanelBorder))}
-        if(reminder) OutlinedTextField(reminderTime,{reminderTime=it},label={Text("Время (ЧЧ:ММ)")},singleLine=true,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-    }},confirmButton={TextButton(enabled=title.isNotBlank()&&(whenLabel!="Выбрать дату"||date!=null),onClick={val coins=if(worth=="Своя")custom.toIntOrNull()?.coerceAtLeast(1)?:1 else worth.toIntOrNull()?:10;val normalizedDate=when(whenLabel){"Сегодня"->SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date());"Завтра"->SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(System.currentTimeMillis()+86400000));else->date};onSave(TaskItem(id=existing?.id?:UUID.randomUUID().toString(),title=title.trim(),coins=coins,whenLabel=whenLabel,date=normalizedDate,repeat=repeat,intervalDays=interval.toIntOrNull()?.coerceAtLeast(1)?:2,timesPerDay=if(repeat=="Никогда")1 else times.toIntOrNull()?.coerceAtLeast(1)?:1,completedCount=existing?.completedCount?:0,reminder=reminder,reminderTime=reminderTime,cycleStartedAt=existing?.cycleStartedAt,lastCompletedAt=existing?.lastCompletedAt))},shape=RoundedCornerShape(0.dp),colors=ButtonDefaults.textButtonColors(contentColor=NeonCyan,disabledContentColor=Color(0xFF52677D))){Text("Сохранить")}},dismissButton={TextButton(onClick=onCancel,shape=RoundedCornerShape(0.dp),colors=ButtonDefaults.textButtonColors(contentColor=NeonViolet,disabledContentColor=Color(0xFF52677D))){Text("Отмена")}})
+        }
+    }
 }
 
-@Composable private fun RewardEditor(existing:RewardItem?,onSave:(String,Int,Int?,Boolean)->Unit,onCancel:()->Unit) {
-    var title by remember(existing?.id){mutableStateOf(existing?.title?:"")}
-    var price by remember(existing?.id){mutableStateOf((existing?.price?:30).toString())}
-    var limited by remember(existing?.id){mutableStateOf(existing?.limit!=null)}
-    var limit by remember(existing?.id){mutableStateOf((existing?.limit?:1).toString())}
-    var use by remember(existing?.id){mutableStateOf(existing?.useEnabled?:true)}
+@Composable
+private fun TaskEditor(
+    existing: TaskItem?,
+    onSave: (TaskItem) -> Unit,
+    onCancel: () -> Unit,
+    onReminder: () -> Unit
+) {
+    val context = LocalContext.current
 
-    AlertDialog(
-        modifier=Modifier.border(
-            2.dp,
-            Brush.linearGradient(listOf(Color(0xFFE2EAF5), NeonViolet, Color(0xFF8299B7))),
-            RoundedCornerShape(0.dp)
-        ),
-        shape=RoundedCornerShape(0.dp),
-        containerColor=Color(0xFF081525),titleContentColor=NeonCyan,textContentColor=Color(0xFFE4F2FF),
-        onDismissRequest=onCancel,
-        title={
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(
-                    if(existing==null) "НОВАЯ НАГРАДА" else "РЕДАКТИРОВАНИЕ НАГРАДЫ",
-                    fontSize=25.sp,
-                    fontWeight=FontWeight.Bold,
-                    fontFamily=HandjetFont,
-                    color=NeonCyan
+    var title by remember(existing?.id) {
+        mutableStateOf(existing?.title ?: "")
+    }
+    var worth by remember(existing?.id) {
+        mutableStateOf(
+            if (existing == null || existing.coins in listOf(5, 10, 25))
+                existing?.coins?.toString() ?: "10"
+            else "Своя"
+        )
+    }
+    var custom by remember(existing?.id) {
+        mutableStateOf(existing?.coins?.toString() ?: "10")
+    }
+    var whenLabel by remember(existing?.id) {
+        mutableStateOf(existing?.whenLabel ?: "В любое время")
+    }
+    var date by remember(existing?.id) { mutableStateOf(existing?.date) }
+    var repeat by remember(existing?.id) {
+        mutableStateOf(existing?.repeat ?: "Никогда")
+    }
+    var interval by remember(existing?.id) {
+        mutableStateOf((existing?.intervalDays ?: 2).toString())
+    }
+    var times by remember(existing?.id) {
+        mutableStateOf((existing?.timesPerDay ?: 1).toString())
+    }
+    var reminder by remember(existing?.id) {
+        mutableStateOf(existing?.reminder ?: false)
+    }
+    var reminderTime by remember(existing?.id) {
+        mutableStateOf(existing?.reminderTime ?: "09:00")
+    }
+    var expanded by remember(existing?.id) { mutableStateOf(false) }
+
+    EditorWindowFrame(
+        title = if (existing == null) "НОВАЯ ЗАДАЧА" else "РЕДАКТИРОВАНИЕ ЗАДАЧИ",
+        onDismiss = onCancel,
+        saveEnabled = title.isNotBlank() &&
+            (whenLabel != "Выбрать дату" || date != null),
+        saveText = "Сохранить",
+        onSave = {
+            val coins = if (worth == "Своя")
+                custom.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            else worth.toIntOrNull() ?: 10
+
+            val normalizedDate = when (whenLabel) {
+                "Сегодня" -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                "Завтра" -> SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                    .format(Date(System.currentTimeMillis() + 86400000))
+                else -> date
+            }
+
+            onSave(
+                TaskItem(
+                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    title = title.trim(),
+                    coins = coins,
+                    whenLabel = whenLabel,
+                    date = normalizedDate,
+                    repeat = repeat,
+                    intervalDays = interval.toIntOrNull()?.coerceAtLeast(1) ?: 2,
+                    timesPerDay = if (repeat == "Никогда") 1
+                        else times.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                    completedCount = existing?.completedCount ?: 0,
+                    reminder = reminder,
+                    reminderTime = reminderTime,
+                    cycleStartedAt = existing?.cycleStartedAt,
+                    lastCompletedAt = existing?.lastCompletedAt
                 )
-                Box(
-                    Modifier.fillMaxWidth().height(3.dp)
-                        .background(Brush.horizontalGradient(listOf(NeonViolet, NeonCyan, Color.Transparent)))
+            )
+        }
+    ) {
+        Text("Что нужно сделать?", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            title,
+            { title = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Например, прочитать главу") },
+            singleLine = true,
+            colors = pixelFieldColors(),
+            shape = RoundedCornerShape(0.dp)
+        )
+
+        Text("Награда", fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("5", "10", "25", "Своя").forEach {
+                PixelChoice(
+                    selected = worth == it,
+                    text = if (it == "Своя") "Своя" else "$it скинт",
+                    onClick = { worth = it }
                 )
             }
-        },
-        text={
-            Column(
-                Modifier.fillMaxWidth().heightIn(max=540.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement=Arrangement.spacedBy(12.dp)
+        }
+
+        if (worth == "Своя") {
+            OutlinedTextField(
+                custom,
+                { custom = it.filter(Char::isDigit) },
+                label = { Text("Количество скинт") },
+                singleLine = true,
+                colors = pixelFieldColors(),
+                shape = RoundedCornerShape(0.dp)
+            )
+        }
+
+        Text("Когда", fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("В любое время", "Сегодня", "Завтра", "Выбрать дату").forEach { label ->
+                PixelChoice(
+                    selected = whenLabel == label,
+                    text = when (label) {
+                        "В любое время" -> "Любое"
+                        "Выбрать дату" -> "Дата"
+                        else -> label
+                    },
+                    onClick = {
+                        whenLabel = label
+                        if (label == "Выбрать дату") {
+                            val c = Calendar.getInstance()
+                            DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
+                                    date = String.format(
+                                        "%04d-%02d-%02d", y, m + 1, d
+                                    )
+                                },
+                                c.get(Calendar.YEAR),
+                                c.get(Calendar.MONTH),
+                                c.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        }
+                    },
+                    compact = true
+                )
+            }
+        }
+
+        if (date != null && whenLabel == "Выбрать дату") {
+            Text("Дата: $date", color = Purple)
+        }
+
+        Text("Повтор", fontWeight = FontWeight.SemiBold)
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Что тебе хочется получить?")
-                OutlinedTextField(
-                    title,{title=it},
-                    modifier=Modifier.fillMaxWidth(),
-                    placeholder={Text("Например, одна глава манги")},
-                    singleLine=true
-                ,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-                Text("Цена в скинтах")
-                OutlinedTextField(
-                    price,{price=it.filter(Char::isDigit)},
-                    singleLine=true
-                ,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Лимит покупок",modifier=Modifier.weight(1f))
-                    Switch(limited,{limited=it},colors=SwitchDefaults.colors(checkedThumbColor=Color(0xFF03111C),checkedTrackColor=NeonCyan,checkedBorderColor=NeonCyan,uncheckedThumbColor=Color(0xFF8299B2),uncheckedTrackColor=Color(0xFF172A40),uncheckedBorderColor=PanelBorder))
-                }
-                if(limited) OutlinedTextField(
-                    limit,{limit=it.filter(Char::isDigit)},
-                    label={Text("Количество покупок")},
-                    singleLine=true
-                ,colors=pixelFieldColors(),shape=RoundedCornerShape(0.dp))
-                Text("Инвентарь")
-                Text(
-                    "После покупки награда появится в инвентаре, где можно отметить её использование.",
-                    fontSize=11.sp,
-                    color=Color.Gray
-                )
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Переместить в инвентарь",modifier=Modifier.weight(1f))
-                    Switch(use,{use=it},colors=SwitchDefaults.colors(checkedThumbColor=Color(0xFF03111C),checkedTrackColor=NeonCyan,checkedBorderColor=NeonCyan,uncheckedThumbColor=Color(0xFF8299B2),uncheckedTrackColor=Color(0xFF172A40),uncheckedBorderColor=PanelBorder))
-                }
+                Text(repeat)
+                Icon(Icons.Default.ArrowDropDown, null)
             }
-        },
-        confirmButton={
-            TextButton(
-                enabled=title.isNotBlank(),
-                onClick={
-                    onSave(
-                        title.trim(),
-                        price.toIntOrNull()?.coerceAtLeast(1)?:1,
-                        if(limited) limit.toIntOrNull()?.coerceAtLeast(1)?:1 else null,
-                        use
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                listOf(
+                    "Никогда",
+                    "Каждый день",
+                    "По будням",
+                    "Каждую неделю",
+                    "Каждые несколько дней"
+                ).forEach {
+                    DropdownMenuItem(
+                        text = { Text(it) },
+                        onClick = {
+                            repeat = it
+                            expanded = false
+                        }
                     )
                 }
-            ,shape=RoundedCornerShape(0.dp),colors=ButtonDefaults.textButtonColors(contentColor=NeonCyan,disabledContentColor=Color(0xFF52677D))) {
-                Text(if(existing==null)"Добавить награду" else "Сохранить изменения")
             }
-        },
-        dismissButton={
-            TextButton(onClick=onCancel,shape=RoundedCornerShape(0.dp),colors=ButtonDefaults.textButtonColors(contentColor=NeonViolet,disabledContentColor=Color(0xFF52677D))){Text("Отмена")}
         }
-    )
+
+        if (repeat == "Каждые несколько дней") {
+            OutlinedTextField(
+                interval,
+                { interval = it.filter(Char::isDigit) },
+                label = { Text("Каждые N дней") },
+                singleLine = true,
+                colors = pixelFieldColors(),
+                shape = RoundedCornerShape(0.dp)
+            )
+        }
+
+        if (repeat != "Никогда") {
+            OutlinedTextField(
+                times,
+                { times = it.filter(Char::isDigit) },
+                label = { Text("Сколько раз за цикл") },
+                singleLine = true,
+                colors = pixelFieldColors(),
+                shape = RoundedCornerShape(0.dp)
+            )
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Напоминание",
+                modifier = Modifier.weight(1f),
+                fontWeight = FontWeight.SemiBold
+            )
+            Switch(
+                reminder,
+                {
+                    reminder = it
+                    if (it) onReminder()
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF03111C),
+                    checkedTrackColor = NeonCyan,
+                    checkedBorderColor = NeonCyan,
+                    uncheckedThumbColor = Color(0xFF8299B2),
+                    uncheckedTrackColor = Color(0xFF172A40),
+                    uncheckedBorderColor = PanelBorder
+                )
+            )
+        }
+
+        if (reminder) {
+            OutlinedTextField(
+                reminderTime,
+                { reminderTime = it },
+                label = { Text("Время (ЧЧ:ММ)") },
+                singleLine = true,
+                colors = pixelFieldColors(),
+                shape = RoundedCornerShape(0.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RewardEditor(
+    existing: RewardItem?,
+    onSave: (String, Int, Int?, Boolean) -> Unit,
+    onCancel: () -> Unit
+) {
+    var title by remember(existing?.id) {
+        mutableStateOf(existing?.title ?: "")
+    }
+    var price by remember(existing?.id) {
+        mutableStateOf((existing?.price ?: 30).toString())
+    }
+    var limited by remember(existing?.id) {
+        mutableStateOf(existing?.limit != null)
+    }
+    var limit by remember(existing?.id) {
+        mutableStateOf((existing?.limit ?: 1).toString())
+    }
+    var use by remember(existing?.id) {
+        mutableStateOf(existing?.useEnabled ?: true)
+    }
+
+    EditorWindowFrame(
+        title = if (existing == null) "НОВАЯ НАГРАДА" else "РЕДАКТИРОВАНИЕ НАГРАДЫ",
+        onDismiss = onCancel,
+        saveEnabled = title.isNotBlank(),
+        saveText = if (existing == null) "Добавить" else "Сохранить",
+        onSave = {
+            onSave(
+                title.trim(),
+                price.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                if (limited) limit.toIntOrNull()?.coerceAtLeast(1) ?: 1 else null,
+                use
+            )
+        }
+    ) {
+        Text("Что тебе хочется получить?", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            title,
+            { title = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Например, одна глава манги") },
+            singleLine = true,
+            colors = pixelFieldColors(),
+            shape = RoundedCornerShape(0.dp)
+        )
+
+        Text("Цена в скинтах", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            price,
+            { price = it.filter(Char::isDigit) },
+            singleLine = true,
+            colors = pixelFieldColors(),
+            shape = RoundedCornerShape(0.dp)
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Лимит покупок", modifier = Modifier.weight(1f))
+            Switch(
+                limited,
+                { limited = it },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF03111C),
+                    checkedTrackColor = NeonCyan,
+                    checkedBorderColor = NeonCyan,
+                    uncheckedThumbColor = Color(0xFF8299B2),
+                    uncheckedTrackColor = Color(0xFF172A40),
+                    uncheckedBorderColor = PanelBorder
+                )
+            )
+        }
+
+        if (limited) {
+            OutlinedTextField(
+                limit,
+                { limit = it.filter(Char::isDigit) },
+                label = { Text("Количество покупок") },
+                singleLine = true,
+                colors = pixelFieldColors(),
+                shape = RoundedCornerShape(0.dp)
+            )
+        }
+
+        Text("Инвентарь", fontWeight = FontWeight.SemiBold)
+        Text(
+            "После покупки награда появится в инвентаре, где можно отметить её использование.",
+            fontSize = 11.sp,
+            color = Color.Gray
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Переместить в инвентарь", modifier = Modifier.weight(1f))
+            Switch(
+                use,
+                { use = it },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF03111C),
+                    checkedTrackColor = NeonCyan,
+                    checkedBorderColor = NeonCyan,
+                    uncheckedThumbColor = Color(0xFF8299B2),
+                    uncheckedTrackColor = Color(0xFF172A40),
+                    uncheckedBorderColor = PanelBorder
+                )
+            )
+        }
+    }
 }
