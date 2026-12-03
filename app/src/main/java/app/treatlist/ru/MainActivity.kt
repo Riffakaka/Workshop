@@ -1994,12 +1994,12 @@ private fun PixelChoice(
     Box(
         modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(if (compact) 38.dp else 42.dp)
             .choiceSurface(selected)
             .clickable(onClick = onClick)
             .padding(
                 horizontal = if (compact) 3.dp else 8.dp,
-                vertical = 8.dp
+                vertical = if (compact) 3.dp else 8.dp
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -2009,7 +2009,9 @@ private fun PixelChoice(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) NeonCyan else Color(0xFFB1C4D8),
             fontFamily = PixelFont,
-            maxLines = 1
+            lineHeight = if (compact) 9.sp else 11.sp,
+            textAlign = TextAlign.Center,
+            maxLines = if (compact) 2 else 1
         )
     }
 }
@@ -2423,7 +2425,7 @@ private fun TaskEditor(
             listOf("5", "10", "25", "Своя").forEach {
                 PixelChoice(
                     selected = worth == it,
-                    text = if (it == "Своя") "Своя" else skintAmount(it.toInt()),
+                    text = if (it == "Своя") "Своя" else "$it\nскинта",
                     onClick = { worth = it },
                     compact = true,
                     modifier = Modifier.weight(1f)
@@ -2666,8 +2668,19 @@ private fun RewardEditor(
         OutlinedTextField(
             title,
             { title = it },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            placeholder = { Text("Например, одна глава манги") },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            textStyle = TextStyle(
+                color = Color(0xFFE4F2FF),
+                fontSize = 8.sp,
+                fontFamily = PixelFont
+            ),
+            placeholder = {
+                Text(
+                    "Например, одна глава манги",
+                    fontSize = 8.sp,
+                    fontFamily = PixelFont
+                )
+            },
             singleLine = true,
             colors = pixelFieldColors(),
             shape = RoundedCornerShape(0.dp)
