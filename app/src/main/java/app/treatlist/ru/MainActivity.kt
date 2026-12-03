@@ -421,7 +421,7 @@ private fun WorkshopApp() {
                         fontWeight = FontWeight.Bold,
                         color = Purple
                     )
-                    Text("Цена за штуку: ${reward.price} скинт")
+                    Text("Цена за штуку: ${skintAmount(reward.price)}")
                     if (maxQty > 1) {
                         Text(
                             "$qty шт.",
@@ -452,8 +452,8 @@ private fun WorkshopApp() {
                         )
                     }
                     HorizontalDivider()
-                    Text("Общая стоимость: $totalCost скинт")
-                    Text("Останется: ${data.coins - totalCost} скинт")
+                    Text("Общая стоимость: ${skintAmount(totalCost)}")
+                    Text("Останется: ${skintAmount(data.coins - totalCost)}")
                     if (reward.limit != null) {
                         Text("Остаток лимита: $remainingLimit шт.")
                     }
@@ -541,7 +541,7 @@ private fun WorkshopApp() {
     completing?.let { task ->
         val maxCount = if(task.repeat=="Никогда") 1 else max(1,task.timesPerDay)
         val remaining = max(1,maxCount-task.completedCount)
-        AlertDialog(onDismissRequest={completing=null},title={Text("Подтвердить выполнение?")},text={Column { Text(task.title); if(maxCount>1) { Text("Уже выполнено: ${task.completedCount} из $maxCount",modifier=Modifier.padding(top=12.dp)); Text("$completionQty из $remaining сейчас",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(remaining>1) Slider(value=completionQty.toFloat(),onValueChange={completionQty=it.toInt().coerceIn(1,remaining)},valueRange=1f..remaining.toFloat(),steps=(remaining-2).coerceAtLeast(0)) }; Text("Будет начислено: ${task.coins*completionQty} скинт",color=Purple,fontWeight=FontWeight.Bold) } },confirmButton={TextButton(onClick={ val qty=completionQty.coerceIn(1,remaining);val now=System.currentTimeMillis();val changed=task.copy(completedCount=task.completedCount+qty,lastCompletedAt=now,cycleStartedAt=task.cycleStartedAt?:now);update(data.copy(coins=data.coins+task.coins*qty,tasks=data.tasks.map{if(it.id==task.id)changed else it},history=listOf(HistoryItem(text=if(qty>1) "${task.title} × $qty" else task.title,amount=task.coins*qty,date=now,kind="earned"),*data.history.toTypedArray())));completing=null }){Text("Подтвердить")}},dismissButton={TextButton(onClick={completing=null}){Text("Отмена")}})
+        AlertDialog(onDismissRequest={completing=null},title={Text("Подтвердить выполнение?")},text={Column { Text(task.title); if(maxCount>1) { Text("Уже выполнено: ${task.completedCount} из $maxCount",modifier=Modifier.padding(top=12.dp)); Text("$completionQty из $remaining сейчас",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(remaining>1) Slider(value=completionQty.toFloat(),onValueChange={completionQty=it.toInt().coerceIn(1,remaining)},valueRange=1f..remaining.toFloat(),steps=(remaining-2).coerceAtLeast(0)) }; Text("Будет начислено: ${skintAmount(task.coins*completionQty)}",color=Purple,fontWeight=FontWeight.Bold) } },confirmButton={TextButton(onClick={ val qty=completionQty.coerceIn(1,remaining);val now=System.currentTimeMillis();val changed=task.copy(completedCount=task.completedCount+qty,lastCompletedAt=now,cycleStartedAt=task.cycleStartedAt?:now);update(data.copy(coins=data.coins+task.coins*qty,tasks=data.tasks.map{if(it.id==task.id)changed else it},history=listOf(HistoryItem(text=if(qty>1) "${task.title} × $qty" else task.title,amount=task.coins*qty,date=now,kind="earned"),*data.history.toTypedArray())));completing=null }){Text("Подтвердить")}},dismissButton={TextButton(onClick={completing=null}){Text("Отмена")}})
     }
     deleting?.let { task -> AlertDialog(onDismissRequest={deleting=null},title={Text("Удалить задачу?")},text={Text("Ты точно хочешь удалить эту задачу?")},confirmButton={TextButton(onClick={update(data.copy(tasks=data.tasks.filterNot{it.id==task.id}));deleting=null}){Text("Да, удалить")}},dismissButton={TextButton(onClick={deleting=null}){Text("Нет")}}) }
     using?.let { stack -> AlertDialog(onDismissRequest={using=null},title={Text("Использовать награду")},text={Column { Text(stack.first().title); Text("$useQty из ${stack.size}",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(stack.size>1) Slider(value=useQty.toFloat(),onValueChange={useQty=it.toInt().coerceIn(1,stack.size)},valueRange=1f..stack.size.toFloat(),steps=(stack.size-2).coerceAtLeast(0)) }},confirmButton={TextButton(onClick={val chosen=stack.take(useQty);val ids=chosen.map{it.id}.toSet();val now=System.currentTimeMillis();update(data.copy(owned=data.owned.map{if(it.id in ids)it.copy(usedAt=now) else it},history=listOf(HistoryItem(text=chosen.first().title,amount=useQty,date=now,kind="used"),*data.history.toTypedArray())));using=null}){Text("Использовать $useQty")}},dismissButton={TextButton(onClick={using=null}){Text("Отмена")}}) }
@@ -1429,6 +1429,9 @@ private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:M
 }
 private fun dayLabel(ms:Long)=SimpleDateFormat("d MMMM, EEE",Locale("ru")).format(Date(ms)).replaceFirstChar{it.uppercase()}
 
+private fun skintAmount(amount: Int): String =
+    "$amount ${if (amount == 1) "скинт" else "скинта"}"
+
 @Composable
 private fun pixelFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color(0xFFE4F2FF),
@@ -1442,6 +1445,19 @@ private fun pixelFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedPlaceholderColor = Color(0xFF8299B2),
     unfocusedPlaceholderColor = Color(0xFF8299B2),
     cursorColor = NeonViolet
+)
+
+@Composable
+private fun taskTitleFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color(0xFFE4F2FF),
+    unfocusedTextColor = Color(0xFFE4F2FF),
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    focusedBorderColor = Color.Transparent,
+    unfocusedBorderColor = Color.Transparent,
+    focusedPlaceholderColor = Color(0xFF9AB4C8),
+    unfocusedPlaceholderColor = Color(0xFF9AB4C8),
+    cursorColor = NeonCyan
 )
 
 @Composable
@@ -1477,6 +1493,7 @@ private fun EditorWindowFrame(
     onSave: () -> Unit,
     saveEnabled: Boolean,
     saveText: String,
+    frameRes: Int = R.drawable.window_frame,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
@@ -1500,7 +1517,7 @@ private fun EditorWindowFrame(
                     .aspectRatio(606f / 872f)
             ) {
                 Image(
-                    painter = painterResource(R.drawable.window_frame),
+                    painter = painterResource(frameRes),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.FillBounds
@@ -1587,6 +1604,151 @@ private fun EditorWindowFrame(
 }
 
 @Composable
+
+private fun TaskEditorWindowFrame(
+    title: String,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    saveEnabled: Boolean,
+    saveText: String,
+    titleField: @Composable () -> Unit,
+    upperContent: @Composable ColumnScope.() -> Unit,
+    repeatControl: @Composable () -> Unit,
+    lowerContent: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val frameWidth = minOf(
+                maxWidth * 0.94f,
+                maxHeight * 0.84f * (606f / 872f),
+                430.dp
+            )
+            val frameHeight = frameWidth * (872f / 606f)
+
+            Box(
+                modifier = Modifier
+                    .width(frameWidth)
+                    .aspectRatio(606f / 872f)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.task_window_frame),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+
+                Text(
+                    title,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(
+                            start = frameWidth * 0.075f,
+                            top = frameHeight * 0.105f
+                        ),
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = HandjetFont,
+                    color = NeonCyan
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = frameHeight * 0.195f)
+                        .fillMaxWidth(0.85f)
+                        .height(frameHeight * 0.085f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    titleField()
+                }
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(
+                            start = frameWidth * 0.075f,
+                            top = frameHeight * 0.29f
+                        )
+                        .fillMaxWidth(0.85f)
+                        .height(frameHeight * 0.215f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = upperContent
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = frameHeight * 0.515f)
+                        .fillMaxWidth(0.76f)
+                        .height(frameHeight * 0.075f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    repeatControl()
+                }
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(
+                            start = frameWidth * 0.075f,
+                            top = frameHeight * 0.605f
+                        )
+                        .fillMaxWidth(0.85f)
+                        .height(frameHeight * 0.235f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = lowerContent
+                )
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(0.76f)
+                        .padding(bottom = frameHeight * 0.035f)
+                        .height(frameHeight * 0.075f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onSave,
+                        enabled = saveEnabled,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        shape = RoundedCornerShape(0.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = NeonCyan,
+                            disabledContentColor = Color(0xFF52677D)
+                        )
+                    ) {
+                        Text(
+                            saveText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        shape = RoundedCornerShape(0.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = NeonViolet
+                        )
+                    ) {
+                        Text("Отмена", fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun TaskEditor(
     existing: TaskItem?,
     onSave: (TaskItem) -> Unit,
@@ -1629,7 +1791,7 @@ private fun TaskEditor(
     }
     var expanded by remember(existing?.id) { mutableStateOf(false) }
 
-    EditorWindowFrame(
+    TaskEditorWindowFrame(
         title = if (existing == null) "НОВАЯ ЗАДАЧА" else "РЕДАКТИРОВАНИЕ ЗАДАЧИ",
         onDismiss = onCancel,
         saveEnabled = title.isNotBlank() &&
@@ -1665,25 +1827,26 @@ private fun TaskEditor(
                     lastCompletedAt = existing?.lastCompletedAt
                 )
             )
-        }
-    ) {
+        },
+        titleField = {
         Text("Что нужно сделать?", fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             title,
             { title = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(78.dp),
             placeholder = { Text("Например, прочитать главу") },
             singleLine = true,
-            colors = pixelFieldColors(),
+            colors = taskTitleFieldColors(),
             shape = RoundedCornerShape(0.dp)
         )
-
+        },
+        upperContent = {
         Text("Награда", fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("5", "10", "25", "Своя").forEach {
                 PixelChoice(
                     selected = worth == it,
-                    text = if (it == "Своя") "Своя" else "$it скинт",
+                    text = if (it == "Своя") "Своя" else skintAmount(it.toInt()),
                     onClick = { worth = it }
                 )
             }
@@ -1726,8 +1889,7 @@ private fun TaskEditor(
                                 c.get(Calendar.DAY_OF_MONTH)
                             ).show()
                         }
-                    },
-                    compact = true
+                    }
                 )
             }
         }
@@ -1735,15 +1897,25 @@ private fun TaskEditor(
         if (date != null && whenLabel == "Выбрать дату") {
             Text("Дата: $date", color = Purple)
         }
-
-        Text("Повтор", fontWeight = FontWeight.SemiBold)
-        Box {
+        },
+        repeatControl = {
+        Text("Повтор", fontWeight = FontWeight.SemiBold, color = NeonCyan)
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(0.72f).height(50.dp),
+                shape = RoundedCornerShape(0.dp),
+                border = null,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = NeonCyan
+                )
             ) {
-                Text(repeat)
-                Icon(Icons.Default.ArrowDropDown, null)
+                Text(repeat, color = NeonCyan)
+                Icon(Icons.Default.ArrowDropDown, null, tint = NeonCyan)
             }
             DropdownMenu(
                 expanded = expanded,
@@ -1766,7 +1938,8 @@ private fun TaskEditor(
                 }
             }
         }
-
+        },
+        lowerContent = {
         if (repeat == "Каждые несколько дней") {
             OutlinedTextField(
                 interval,
@@ -1793,7 +1966,8 @@ private fun TaskEditor(
             Text(
                 "Напоминание",
                 modifier = Modifier.weight(1f),
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = NeonCyan
             )
             Switch(
                 reminder,
@@ -1822,7 +1996,8 @@ private fun TaskEditor(
                 shape = RoundedCornerShape(0.dp)
             )
         }
-    }
+        }
+    )
 }
 
 @Composable
