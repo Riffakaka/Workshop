@@ -417,109 +417,123 @@ private fun WorkshopApp() {
         val qty = purchaseQty.coerceIn(1, safeMax)
         val totalCost = reward.price * qty
 
-        AlertDialog(
-            onDismissRequest = { buyingReward = null },
-            title = { Text("Получить награду?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        reward.title,
-                        fontWeight = FontWeight.Bold,
-                        color = Purple
-                    )
-                    Text("Цена за штуку: ${skintAmount(reward.price)}")
-                    if (maxQty > 1) {
-                        Text(
-                            "$qty шт.",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NeonCyan
-                        )
-                        Slider(
-                            value = qty.toFloat(),
-                            onValueChange = {
-                                purchaseQty = it.toInt().coerceIn(1, maxQty)
-                            },
-                            valueRange = 1f..maxQty.toFloat(),
-                            steps = 0
-                        )
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("1 шт.", fontSize = 11.sp, color = Color.Gray)
-                            Text("$maxQty шт.", fontSize = 11.sp, color = Color.Gray)
-                        }
-                    } else {
-                        Text(
-                            if (maxQty == 1) "Количество: 1 шт."
-                            else "Недостаточно скинта или товар закончился",
-                            color = if (maxQty == 1) NeonCyan else Color(0xFFFF729D)
-                        )
-                    }
-                    HorizontalDivider()
-                    Text("Общая стоимость: ${skintAmount(totalCost)}")
-                    Text("Останется: ${skintAmount(data.coins - totalCost)}",color=Color(0xFF17A5FF))
-                    if (reward.limit != null) {
-                        Text("Остаток лимита: $remainingLimit шт.")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = maxQty > 0,
-                    onClick = {
-                        val currentAffordable =
-                            if (reward.price > 0) data.coins / reward.price else 0
-                        val currentLimit = reward.limit?.let {
-                            (it - reward.bought).coerceAtLeast(0)
-                        } ?: Int.MAX_VALUE
-                        val actualQty = minOf(qty, currentAffordable, currentLimit)
+        WorkshopActionDialog(
+            title = "Обменять награду?",
+            itemName = reward.title,
+            confirmText = "Обменять",
+            confirmEnabled = maxQty > 0,
+            onCancel = { buyingReward = null },
+            onConfirm = {
+                val currentAffordable =
+                    if (reward.price > 0) data.coins / reward.price else 0
+                val currentLimit = reward.limit?.let {
+                    (it - reward.bought).coerceAtLeast(0)
+                } ?: Int.MAX_VALUE
+                val actualQty = minOf(qty, currentAffordable, currentLimit)
 
-                        if (actualQty > 0) {
-                            val now = System.currentTimeMillis()
-                            val cost = reward.price * actualQty
+                if (actualQty > 0) {
+                    val now = System.currentTimeMillis()
+                    val cost = reward.price * actualQty
 
-                            update(data.copy(
-                                coins = data.coins - cost,
-                                rewards = data.rewards.map {
-                                    if (it.id == reward.id) {
-                                        it.copy(bought = it.bought + actualQty)
-                                    } else it
-                                },
-                                owned = List(actualQty) {
-                                    OwnedItem(
-                                        rewardId = reward.id,
-                                        title = reward.title,
-                                        boughtAt = now,
-                                        useEnabled = reward.useEnabled
-                                    )
-                                } + data.owned,
-                                history = listOf(
-                                    HistoryItem(
-                                        text = if (actualQty > 1) {
-                                            "${reward.title} × $actualQty"
-                                        } else reward.title,
-                                        amount = cost,
-                                        date = now,
-                                        kind = "spent"
-                                    ),
-                                    *data.history.toTypedArray()
-                                )
-                            ))
-                        }
-                        buyingReward = null
-                    }
-                ) {
-                    Text(if (maxQty > 0) "Получить · $totalCost" else "Недоступно")
+                    update(data.copy(
+                        coins = data.coins - cost,
+                        rewards = data.rewards.map {
+                            if (it.id == reward.id) {
+                                it.copy(bought = it.bought + actualQty)
+                            } else it
+                        },
+                        owned = List(actualQty) {
+                            OwnedItem(
+                                rewardId = reward.id,
+                                title = reward.title,
+                                boughtAt = now,
+                                useEnabled = reward.useEnabled
+                            )
+                        } + data.owned,
+                        history = listOf(
+                            HistoryItem(
+                                text = if (actualQty > 1) {
+                                    "${reward.title} × $actualQty"
+                                } else reward.title,
+                                amount = cost,
+                                date = now,
+                                kind = "spent"
+                            ),
+                            *data.history.toTypedArray()
+                        )
+                    ))
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { buyingReward = null }) {
-                    Text("Отмена")
-                }
+                buyingReward = null
             }
-        )
+        ) {
+            Text(
+                "Цена за штуку: ${skintAmount(reward.price)}",
+                color = Color.White,
+                fontSize = 14.sp
+            )
+
+            if (maxQty > 1) {
+                Text(
+                    "$qty шт.",
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NeonCyan,
+                    fontFamily = HandjetFont
+                )
+                Slider(
+                    value = qty.toFloat(),
+                    onValueChange = {
+                        purchaseQty = it.toInt().coerceIn(1, maxQty)
+                    },
+                    valueRange = 1f..maxQty.toFloat(),
+                    steps = (maxQty - 2).coerceAtLeast(0),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = NeonCyan,
+                        activeTrackColor = NeonCyan,
+                        inactiveTrackColor = Color(0xFF29465C),
+                        activeTickColor = Color(0xFF071321),
+                        inactiveTickColor = Color(0xFF7895A8)
+                    )
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("1 шт.", fontSize = 11.sp, color = Color(0xFFB7D4E5))
+                    Text("$maxQty шт.", fontSize = 11.sp, color = Color(0xFFB7D4E5))
+                }
+            } else {
+                Text(
+                    if (maxQty == 1) "Количество: 1 шт."
+                    else "Недостаточно скинта или товар закончился",
+                    color = if (maxQty == 1) NeonCyan else Color(0xFFFF729D),
+                    fontSize = 13.sp
+                )
+            }
+
+            HorizontalDivider(color = Color(0xFF45677D))
+
+            Text(
+                "Общая стоимость: ${skintAmount(totalCost)}",
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Останется: ${skintAmount(data.coins - totalCost)}",
+                color = Color(0xFF17A5FF),
+                fontWeight = FontWeight.Bold
+            )
+            if (reward.limit != null) {
+                Text(
+                    "Остаток лимита: $remainingLimit шт.",
+                    color = Color(0xFFB7D4E5),
+                    fontSize = 13.sp
+                )
+            }
+        }
     }
 
     removingReward?.let { reward ->
@@ -536,9 +550,89 @@ private fun WorkshopApp() {
     }
 
     completing?.let { task ->
-        val maxCount = if(task.repeat=="Никогда") 1 else max(1,task.timesPerDay)
-        val remaining = max(1,maxCount-task.completedCount)
-        AlertDialog(onDismissRequest={completing=null},title={Text("Подтвердить выполнение?")},text={Column { Text(task.title); if(maxCount>1) { Text("Уже выполнено: ${task.completedCount} из $maxCount",modifier=Modifier.padding(top=12.dp)); Text("$completionQty из $remaining сейчас",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Purple); if(remaining>1) Slider(value=completionQty.toFloat(),onValueChange={completionQty=it.toInt().coerceIn(1,remaining)},valueRange=1f..remaining.toFloat(),steps=(remaining-2).coerceAtLeast(0)) }; Text("Будет начислено: ${skintAmount(task.coins*completionQty)}",color=Color(0xFF17A5FF),fontWeight=FontWeight.Bold) } },confirmButton={TextButton(onClick={ val qty=completionQty.coerceIn(1,remaining);val now=System.currentTimeMillis();val changed=task.copy(completedCount=task.completedCount+qty,lastCompletedAt=now,cycleStartedAt=task.cycleStartedAt?:now);update(data.copy(coins=data.coins+task.coins*qty,tasks=data.tasks.map{if(it.id==task.id)changed else it},history=listOf(HistoryItem(text=if(qty>1) "${task.title} × $qty" else task.title,amount=task.coins*qty,date=now,kind="earned"),*data.history.toTypedArray())));completing=null }){Text("Подтвердить")}},dismissButton={TextButton(onClick={completing=null}){Text("Отмена")}})
+        val maxCount = if (task.repeat == "Никогда") 1 else max(1, task.timesPerDay)
+        val remaining = max(1, maxCount - task.completedCount)
+        val qty = completionQty.coerceIn(1, remaining)
+
+        WorkshopActionDialog(
+            title = "Подтвердить выполнение?",
+            itemName = task.title,
+            confirmText = "Подтвердить",
+            onCancel = { completing = null },
+            onConfirm = {
+                val actualQty = completionQty.coerceIn(1, remaining)
+                val now = System.currentTimeMillis()
+                val changed = task.copy(
+                    completedCount = task.completedCount + actualQty,
+                    lastCompletedAt = now,
+                    cycleStartedAt = task.cycleStartedAt ?: now
+                )
+                update(
+                    data.copy(
+                        coins = data.coins + task.coins * actualQty,
+                        tasks = data.tasks.map {
+                            if (it.id == task.id) changed else it
+                        },
+                        history = listOf(
+                            HistoryItem(
+                                text = if (actualQty > 1) {
+                                    "${task.title} × $actualQty"
+                                } else task.title,
+                                amount = task.coins * actualQty,
+                                date = now,
+                                kind = "earned"
+                            ),
+                            *data.history.toTypedArray()
+                        )
+                    )
+                )
+                completing = null
+            }
+        ) {
+            if (maxCount > 1) {
+                Text(
+                    "Уже выполнено: ${task.completedCount} из $maxCount",
+                    color = Color(0xFFB7D4E5),
+                    fontSize = 13.sp
+                )
+                Text(
+                    "$qty из $remaining сейчас",
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NeonCyan,
+                    fontFamily = HandjetFont
+                )
+                if (remaining > 1) {
+                    Slider(
+                        value = qty.toFloat(),
+                        onValueChange = {
+                            completionQty = it.toInt().coerceIn(1, remaining)
+                        },
+                        valueRange = 1f..remaining.toFloat(),
+                        steps = (remaining - 2).coerceAtLeast(0),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = NeonCyan,
+                            activeTrackColor = NeonCyan,
+                            inactiveTrackColor = Color(0xFF29465C),
+                            activeTickColor = Color(0xFF071321),
+                            inactiveTickColor = Color(0xFF7895A8)
+                        )
+                    )
+                }
+            }
+
+            HorizontalDivider(color = Color(0xFF45677D))
+
+            Text(
+                "Будет начислено: ${skintAmount(task.coins * qty)}",
+                color = Color(0xFF17A5FF),
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        }
     }
     deleting?.let { task ->
         DeleteConfirmDialog(
@@ -844,12 +938,13 @@ private fun UseDialogImageButton(
     text: String,
     imageRes: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Box(
         modifier = modifier
             .aspectRatio(378f / 74f)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -865,6 +960,105 @@ private fun UseDialogImageButton(
             fontWeight = FontWeight.Bold,
             fontFamily = HandjetFont
         )
+    }
+}
+
+@Composable
+private fun WorkshopActionDialog(
+    title: String,
+    itemName: String,
+    confirmText: String,
+    confirmEnabled: Boolean = true,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            val dialogWidth = minOf(
+                maxWidth * 0.90f,
+                maxHeight * 0.82f * (508f / 456f),
+                360.dp
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(dialogWidth)
+                    .aspectRatio(508f / 456f)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.use_dialog_background),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 28.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        text = itemName,
+                        color = Color(0xFFA6F5FF),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        content = content
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        UseDialogImageButton(
+                            text = "Отмена",
+                            imageRes = R.drawable.cancel_button,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f)
+                        )
+                        UseDialogImageButton(
+                            text = confirmText,
+                            imageRes = R.drawable.use_button,
+                            onClick = onConfirm,
+                            modifier = Modifier.weight(1f),
+                            enabled = confirmEnabled
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
