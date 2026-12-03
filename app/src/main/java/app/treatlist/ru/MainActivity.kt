@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -1516,12 +1517,17 @@ private fun EditorWindowFrame(
             modifier = Modifier.fillMaxWidth().imePadding(),
             contentAlignment = Alignment.Center
         ) {
+            // Геометрия рамки не зависит от высоты, уменьшенной клавиатурой.
+            val screenHeight = LocalConfiguration.current.screenHeightDp.dp
             val maxFrameWidth = minOf(
                 maxWidth * 0.94f,
-                maxHeight * 0.84f * (1060f / 1800f),
+                screenHeight * 0.84f * (1060f / 1800f),
                 430.dp
             )
             val maxFrameHeight = maxFrameWidth * (1800f / 1060f)
+            // Лимит тела рассчитывается независимо от текущей высоты рамки.
+            val maxBodyHeight =
+                (screenHeight * 0.84f * 0.795f - 32.dp).coerceAtLeast(80.dp)
 
             val measuredBodyHeight = with(LocalDensity.current) {
                 measuredBodyHeightPx.toDp()
@@ -1577,10 +1583,7 @@ private fun EditorWindowFrame(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(
-                                max = (frameHeight * 0.795f - 32.dp)
-                                    .coerceAtLeast(80.dp)
-                            )
+                            .heightIn(max = maxBodyHeight)
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 4.dp)
                             .onSizeChanged {
@@ -1652,9 +1655,11 @@ private fun TaskEditorWindowFrame(
             modifier = Modifier.fillMaxWidth().imePadding(),
             contentAlignment = Alignment.Center
         ) {
+            // Не пересчитываем ширину рамки по maxHeight, меняющемуся из-за IME.
+            val screenHeight = LocalConfiguration.current.screenHeightDp.dp
             val frameWidth = minOf(
                 maxWidth * 0.94f,
-                maxHeight * 0.84f * (1060f / 1800f),
+                screenHeight * 0.84f * (1060f / 1800f),
                 430.dp
             )
             val frameHeight = frameWidth * (1800f / 1060f)
@@ -2016,7 +2021,7 @@ private fun TaskEditor(
                 OutlinedTextField(
                     interval,
                     { interval = it.filter(Char::isDigit) },
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     label = { Text("Интервал, дней", fontSize = 10.sp) },
                     singleLine = true,
                     colors = pixelFieldColors(),
@@ -2026,7 +2031,7 @@ private fun TaskEditor(
                 OutlinedTextField(
                     times,
                     { times = it.filter(Char::isDigit) },
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     label = { Text("Раз за цикл", fontSize = 10.sp) },
                     singleLine = true,
                     colors = pixelFieldColors(),
@@ -2037,7 +2042,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 interval,
                 { interval = it.filter(Char::isDigit) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 label = { Text("Каждые N дней") },
                 singleLine = true,
                 colors = pixelFieldColors(),
@@ -2047,7 +2052,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 times,
                 { times = it.filter(Char::isDigit) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 label = { Text("Сколько раз за цикл") },
                 singleLine = true,
                 colors = pixelFieldColors(),
