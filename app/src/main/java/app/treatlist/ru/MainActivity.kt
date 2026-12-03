@@ -1507,8 +1507,6 @@ private fun EditorWindowFrame(
     frameRes: Int = R.drawable.mega_window_frame,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var measuredBodyHeightPx by remember { mutableStateOf(0) }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1529,15 +1527,9 @@ private fun EditorWindowFrame(
             val maxBodyHeight =
                 (screenHeight * 0.84f * 0.795f - 32.dp).coerceAtLeast(80.dp)
 
-            val measuredBodyHeight = with(LocalDensity.current) {
-                measuredBodyHeightPx.toDp()
-            }
-            val desiredFrameHeight =
-                if (measuredBodyHeightPx == 0) maxFrameHeight
-                else (measuredBodyHeight + 32.dp) / 0.795f
-
-            val frameHeight = minOf(maxFrameHeight, desiredFrameHeight)
-            val frameWidth = frameHeight * (1060f / 1800f)
+            // Фиксированная геометрия: содержимое больше не меняет размер рамки.
+            val frameHeight = maxFrameHeight
+            val frameWidth = maxFrameWidth
 
             Box(
                 modifier = Modifier
@@ -1585,10 +1577,7 @@ private fun EditorWindowFrame(
                             .fillMaxWidth()
                             .heightIn(max = maxBodyHeight)
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 4.dp)
-                            .onSizeChanged {
-                                measuredBodyHeightPx = it.height
-                            },
+                            .padding(vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                         content = content
                     )
