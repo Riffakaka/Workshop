@@ -1493,7 +1493,7 @@ private fun EditorWindowFrame(
     onSave: () -> Unit,
     saveEnabled: Boolean,
     saveText: String,
-    frameRes: Int = R.drawable.window_frame,
+    frameRes: Int = R.drawable.mega_window_frame,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
@@ -1506,15 +1506,15 @@ private fun EditorWindowFrame(
         ) {
             val frameWidth = minOf(
                 maxWidth * 0.94f,
-                maxHeight * 0.84f * (606f / 872f),
+                maxHeight * 0.84f * (1060f / 1800f),
                 430.dp
             )
-            val frameHeight = frameWidth * (872f / 606f)
+            val frameHeight = frameWidth * (1800f / 1060f)
 
             Box(
                 modifier = Modifier
                     .width(frameWidth)
-                    .aspectRatio(606f / 872f)
+                    .aspectRatio(1060f / 1800f)
             ) {
                 Image(
                     painter = painterResource(frameRes),
@@ -1556,9 +1556,10 @@ private fun EditorWindowFrame(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
+
+
                             .padding(vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         content = content
                     )
 
@@ -1626,122 +1627,114 @@ private fun TaskEditorWindowFrame(
         ) {
             val frameWidth = minOf(
                 maxWidth * 0.94f,
-                maxHeight * 0.84f * (606f / 872f),
+                maxHeight * 0.84f * (1060f / 1800f),
                 430.dp
             )
-            val frameHeight = frameWidth * (872f / 606f)
+            val frameHeight = frameWidth * (1800f / 1060f)
 
             Box(
                 modifier = Modifier
                     .width(frameWidth)
-                    .aspectRatio(606f / 872f)
+                    .aspectRatio(1060f / 1800f)
             ) {
                 Image(
-                    painter = painterResource(R.drawable.task_window_frame),
+                    painter = painterResource(R.drawable.mega_window_frame),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.FillBounds
                 )
 
-                Text(
-                    title,
+                Column(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .fillMaxSize()
                         .padding(
                             start = frameWidth * 0.075f,
-                            top = frameHeight * 0.105f
+                            end = frameWidth * 0.075f,
+                            top = frameHeight * 0.085f,
+                            bottom = frameHeight * 0.025f
                         ),
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = HandjetFont,
-                    color = NeonCyan
-                )
-
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = frameHeight * 0.195f)
-                        .fillMaxWidth(0.85f)
-                        .height(frameHeight * 0.085f),
-                    contentAlignment = Alignment.Center
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    titleField()
-                }
+                    Text(
+                        title,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = HandjetFont,
+                        color = NeonCyan
+                    )
 
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(
-                            start = frameWidth * 0.075f,
-                            top = frameHeight * 0.29f
-                        )
-                        .fillMaxWidth(0.85f)
-                        .height(frameHeight * 0.215f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    content = upperContent
-                )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(NeonCyan, NeonViolet, Color.Transparent)
+                                )
+                            )
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = frameHeight * 0.515f)
-                        .fillMaxWidth(0.76f)
-                        .height(frameHeight * 0.075f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    repeatControl()
-                }
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(
-                            start = frameWidth * 0.075f,
-                            top = frameHeight * 0.605f
-                        )
-                        .fillMaxWidth(0.85f)
-                        .height(frameHeight * 0.235f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    content = lowerContent
-                )
-
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(0.76f)
-                        .padding(bottom = frameHeight * 0.035f)
-                        .height(frameHeight * 0.075f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = onSave,
-                        enabled = saveEnabled,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        shape = RoundedCornerShape(0.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = NeonCyan,
-                            disabledContentColor = Color(0xFF52677D)
-                        )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            saveText,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            content = { titleField() }
+                        )
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            content = upperContent
+                        )
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            content = { repeatControl() }
+                        )
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            content = lowerContent
                         )
                     }
 
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        shape = RoundedCornerShape(0.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = NeonViolet
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Отмена", fontSize = 13.sp)
+                        TextButton(
+                            onClick = onSave,
+                            enabled = saveEnabled,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            shape = RoundedCornerShape(0.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = NeonCyan,
+                                disabledContentColor = Color(0xFF52677D)
+                            )
+                        ) {
+                            Text(
+                                saveText,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            shape = RoundedCornerShape(0.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = NeonViolet
+                            )
+                        ) {
+                            Text("Отмена", fontSize = 13.sp)
+                        }
                     }
                 }
             }
@@ -1834,7 +1827,7 @@ private fun TaskEditor(
         OutlinedTextField(
             title,
             { title = it },
-            modifier = Modifier.fillMaxWidth().height(78.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
             placeholder = { Text("Например, прочитать главу") },
             singleLine = true,
             colors = taskTitleFieldColors(),
@@ -1848,7 +1841,8 @@ private fun TaskEditor(
                 PixelChoice(
                     selected = worth == it,
                     text = if (it == "Своя") "Своя" else skintAmount(it.toInt()),
-                    onClick = { worth = it }
+                    onClick = { worth = it },
+                    compact = true
                 )
             }
         }
@@ -1857,6 +1851,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 custom,
                 { custom = it.filter(Char::isDigit) },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 label = { Text("Количество скинт") },
                 singleLine = true,
                 colors = pixelFieldColors(),
@@ -1874,6 +1869,7 @@ private fun TaskEditor(
                         "Выбрать дату" -> "Дата"
                         else -> label
                     },
+                    compact = true,
                     onClick = {
                         whenLabel = label
                         if (label == "Выбрать дату") {
@@ -1907,7 +1903,7 @@ private fun TaskEditor(
         ) {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(0.72f).height(50.dp),
+                modifier = Modifier.fillMaxWidth(0.72f).height(42.dp),
                 shape = RoundedCornerShape(0.dp),
                 border = null,
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -1945,6 +1941,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 interval,
                 { interval = it.filter(Char::isDigit) },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 label = { Text("Каждые N дней") },
                 singleLine = true,
                 colors = pixelFieldColors(),
@@ -1956,6 +1953,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 times,
                 { times = it.filter(Char::isDigit) },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 label = { Text("Сколько раз за цикл") },
                 singleLine = true,
                 colors = pixelFieldColors(),
@@ -1991,6 +1989,7 @@ private fun TaskEditor(
             OutlinedTextField(
                 reminderTime,
                 { reminderTime = it },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 label = { Text("Время (ЧЧ:ММ)") },
                 singleLine = true,
                 colors = pixelFieldColors(),
