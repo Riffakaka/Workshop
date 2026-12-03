@@ -1234,11 +1234,19 @@ private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) {
 @Composable
 private fun PixelActionButton(text:String,enabled:Boolean=true,onClick:()->Unit) {
     Box(
-        Modifier.fragmentButtonSurface(enabled)
+        Modifier
             .clickable(enabled=enabled,onClick=onClick)
-            .padding(horizontal=11.dp,vertical=7.dp),
+            .widthIn(min=120.dp)
+            .height(30.dp),
         contentAlignment=Alignment.Center
     ) {
+        Image(
+            painter = painterResource(R.drawable.exchange_use_button),
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            contentScale = ContentScale.FillBounds,
+            alpha = if(enabled) 1f else 0.45f
+        )
         Text(
             text,
             fontSize=14.sp,
