@@ -1719,6 +1719,8 @@ private fun TaskEditorWindowFrame(
                             content = upperContent
                         )
 
+                        Spacer(Modifier.height(12.dp))
+
                         Column(
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                             content = { repeatControl() }
@@ -2055,7 +2057,10 @@ private fun TaskEditor(
             )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 "Напоминание",
                 modifier = Modifier.weight(1f),
