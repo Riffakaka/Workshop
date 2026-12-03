@@ -21,6 +21,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -1138,7 +1142,61 @@ private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier 
     }
 }
 
-@Composable private fun EmptyState(icon:String,title:String,subtitle:String,fg:Color,card:Color) { Column(Modifier.fillMaxWidth().padding(vertical=30.dp).metalGlitchPanel().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text(icon,fontSize=36.sp);Spacer(Modifier.height(8.dp));Text(title,fontSize=20.sp,fontWeight=FontWeight.Bold,color=fg,fontFamily=HandjetFont);Text(subtitle,color=Color(0xFF9AB4C8),fontSize=15.sp,fontFamily=HandjetFont) } }
+@Composable
+private fun EmptyState(
+    icon: String,
+    title: String,
+    subtitle: String,
+    fg: Color,
+    card: Color
+) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(vertical = 30.dp)
+    ) {
+        val frameMinHeight = maxWidth * (1379f / 2794f)
+
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = frameMinHeight),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.empty_state_frame),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.FillBounds
+            )
+
+            Column(
+                Modifier.fillMaxWidth().padding(
+                    horizontal = 34.dp,
+                    vertical = 18.dp
+                ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(icon, fontSize = 36.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    title,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = fg,
+                    fontFamily = HandjetFont,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    subtitle,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFF9AB4C8),
+                    fontSize = 15.sp,
+                    fontFamily = HandjetFont,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
 @Composable
 private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) {
     Box(Modifier.fillMaxWidth().padding(bottom=9.dp).metalGlitchPanel()) {
