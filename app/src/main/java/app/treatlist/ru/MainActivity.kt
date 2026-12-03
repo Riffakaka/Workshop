@@ -343,10 +343,15 @@ private fun WorkshopApp() {
                                 Box(
                                     Modifier.weight(1f)
                                         .height(70.dp)
-                                        .sectionFrame(selected)
                                         .clickable { tab = label },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.section_panel_background),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.FillBounds
+                                    )
                                     Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
                                         Box(Modifier.width(30.dp).height(2.dp).background(if(selected) NeonCyan else NeonViolet.copy(alpha=.65f)))
                                         Spacer(Modifier.height(5.dp))
@@ -1207,7 +1212,7 @@ private fun EmptyState(
 private fun ItemCard(card:Color,content:@Composable RowScope.()->Unit) {
     Box(Modifier.fillMaxWidth().padding(bottom=9.dp)) {
         Image(
-            painter = painterResource(R.drawable.section_panel_background),
+            painter = painterResource(R.drawable.item_panel_background),
             contentDescription = null,
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.FillBounds
