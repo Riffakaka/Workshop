@@ -448,7 +448,7 @@ private fun WorkshopApp() {
         val totalCost = reward.price * qty
 
         WorkshopActionDialog(
-            title = "Обменять награду?",
+            title = "Обменять награду",
             itemName = reward.title,
             confirmText = "Обменять",
             confirmEnabled = maxQty > 0,
@@ -505,7 +505,7 @@ private fun WorkshopApp() {
             if (maxQty > 1) {
                 Text(
                     "$qty шт.",
-                    fontSize = 16.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = NeonCyan,
                     fontFamily = PixelFont
@@ -519,7 +519,7 @@ private fun WorkshopApp() {
                     steps = (maxQty - 2).coerceAtLeast(0),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp),
+                        .height(26.dp),
                     colors = SliderDefaults.colors(
                         thumbColor = NeonCyan,
                         activeTrackColor = NeonCyan,
@@ -546,16 +546,25 @@ private fun WorkshopApp() {
 
             HorizontalDivider(color = Color(0xFF45677D))
 
-            Text(
-                "Общая стоимость: ${skintAmount(totalCost)}",
-                color = Color.White,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Останется: ${skintAmount(data.coins - totalCost)}",
-                color = Color(0xFF17A5FF),
-                fontWeight = FontWeight.Bold
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    "Общая стоимость: ${skintAmount(totalCost)}",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    "Останется: ${skintAmount(data.coins - totalCost)}",
+                    color = Color(0xFF17A5FF),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
             if (reward.limit != null) {
                 Text(
                     "Остаток лимита: $remainingLimit шт.",
@@ -769,6 +778,7 @@ private fun DeleteConfirmDialog(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
+                        modifier = Modifier.fillMaxWidth(),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -781,6 +791,7 @@ private fun DeleteConfirmDialog(
                         fontSize = 9.sp,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
+                        modifier = Modifier.fillMaxWidth(),
                         lineHeight = 12.sp,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis
@@ -882,7 +893,7 @@ private fun UseConfirmDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Использовать награду?",
+                        text = "Использовать награду",
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -913,10 +924,12 @@ private fun UseConfirmDialog(
                         fontFamily = PixelFont
                     )
 
+                    Spacer(Modifier.height(5.dp))
+
                     Text(
                         text = "$quantity из $maxQuantity",
                         color = NeonCyan,
-                        fontSize = 16.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = PixelFont
                     )
@@ -933,7 +946,7 @@ private fun UseConfirmDialog(
                             steps = (maxQuantity - 2).coerceAtLeast(0),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(42.dp),
+                                .height(26.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = NeonCyan,
                                 activeTrackColor = NeonCyan,
@@ -992,9 +1005,13 @@ private fun UseDialogImageButton(
         Text(
             text = text,
             color = Color.White,
-            fontSize = 9.sp,
+            fontSize = 7.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = PixelFont
+            fontFamily = PixelFont,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
         )
     }
 }
