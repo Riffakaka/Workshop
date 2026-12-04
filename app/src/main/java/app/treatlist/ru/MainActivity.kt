@@ -2183,9 +2183,10 @@ private fun TaskEditorWindowFrame(
     saveEnabled: Boolean,
     saveText: String,
     titleField: @Composable () -> Unit,
-    upperContent: @Composable ColumnScope.() -> Unit,
-    repeatControl: @Composable () -> Unit,
-    lowerContent: @Composable ColumnScope.() -> Unit
+    rewardContent: @Composable ColumnScope.() -> Unit,
+    whenContent: @Composable ColumnScope.() -> Unit,
+    repeatContent: @Composable ColumnScope.() -> Unit,
+    reminderContent: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -2258,11 +2259,11 @@ private fun TaskEditorWindowFrame(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(
-                                    min = (frameHeight * 0.795f - 32.dp)
+                                .height(
+                                    (frameHeight * 0.795f - 32.dp)
                                         .coerceAtLeast(80.dp)
                                 ),
-                            verticalArrangement = Arrangement.SpaceEvenly
+                            verticalArrangement = Arrangement.Top
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2271,23 +2272,31 @@ private fun TaskEditorWindowFrame(
                             )
 
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                content = upperContent
-                            )
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    content = rewardContent
+                                )
 
-                            Spacer(Modifier.height(10.dp))
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    content = whenContent
+                                )
 
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                content = { repeatControl() }
-                            )
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    content = repeatContent
+                                )
 
-                            Spacer(Modifier.height(10.dp))
-
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                content = lowerContent
-                            )
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    content = reminderContent
+                                )
+                            }
                         }
                     }
                     }
@@ -2433,7 +2442,7 @@ private fun TaskEditor(
             }
         )
         },
-        upperContent = {
+        rewardContent = {
         Text(
             "Награда",
             fontWeight = FontWeight.SemiBold,
@@ -2467,7 +2476,8 @@ private fun TaskEditor(
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        },
+        whenContent = {
         Text(
             "Когда",
             fontWeight = FontWeight.SemiBold,
@@ -2513,7 +2523,7 @@ private fun TaskEditor(
             Text("Дата: $date", color = Purple)
         }
         },
-        repeatControl = {
+        repeatContent = {
             Text(
                 "Повтор",
                 fontWeight = FontWeight.SemiBold,
@@ -2564,8 +2574,6 @@ private fun TaskEditor(
                     }
                 }
             }
-        },
-        lowerContent = {
         val showInterval = repeat == "Каждые несколько дней"
         val showTimes = repeat != "Никогда"
 
@@ -2616,6 +2624,8 @@ private fun TaskEditor(
             )
         }
 
+        },
+        reminderContent = {
         Row(
             modifier = Modifier.padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
