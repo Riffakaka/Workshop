@@ -2260,7 +2260,7 @@ private fun TaskEditorWindowFrame(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(
-                                    (frameHeight * 0.795f - 32.dp)
+                                    (frameHeight * 0.77f - 32.dp)
                                         .coerceAtLeast(80.dp)
                                 ),
                             verticalArrangement = Arrangement.Top
@@ -2270,6 +2270,8 @@ private fun TaskEditorWindowFrame(
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                                 content = { titleField() }
                             )
+
+                            Spacer(Modifier.height(8.dp))
 
                             Column(
                                 modifier = Modifier
@@ -2627,7 +2629,6 @@ private fun TaskEditor(
         },
         reminderContent = {
         Row(
-            modifier = Modifier.padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
