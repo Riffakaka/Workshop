@@ -2040,7 +2040,11 @@ private fun taskMeta(t:TaskItem):String {
 @Composable private fun ShopScreen(data:AppData,fg:Color,muted:Color,card:Color,onAdd:()->Unit,onBuy:(RewardItem)->Unit,onRemove:(RewardItem)->Unit,onEdit:(RewardItem)->Unit) {
     ScreenHeader("Магазин","Свежие томаты только у меня",fg){PrimaryButton("Добавить",onAdd)}
     if(data.rewards.isEmpty()) EmptyState("Магазин пока пуст","Добавь награду, которую захочется получить.",fg,card)
-    LazyColumn { items(data.rewards,key={it.id}) { r -> ItemCard(card) { Box(Modifier.size(38.dp).background(Color(0xFF291044),RoundedCornerShape(12.dp)),Alignment.Center){Icon(Icons.Default.CardGiftcard,null,tint=Color(0xFFA6F5FF))};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f).clickable{onEdit(r)}) { MarqueeTitle(r.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),modifier=Modifier.fillMaxWidth());Text(if(r.limit==null) "Без ограничений" else "Куплено ${r.bought} из ${r.limit}",fontSize=10.sp,color=muted) };Column(horizontalAlignment=Alignment.End) { Text("◉ ${r.price}",color=Purple,fontWeight=FontWeight.Bold);PixelActionButton(if(r.limit!=null&&r.bought>=r.limit) "Куплено" else "Обменять",enabled=data.coins>=r.price&&(r.limit==null||r.bought<r.limit),onClick={onBuy(r)}) };IconButton(onClick={onRemove(r)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } } }
+    LazyColumn { items(data.rewards,key={it.id}) { r -> ItemCard(card) { Box(Modifier.size(38.dp).background(Color(0xFF291044),RoundedCornerShape(12.dp)),Alignment.Center){Icon(Icons.Default.CardGiftcard,null,tint=Color(0xFFA6F5FF))};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f).clickable{onEdit(r)}) { MarqueeTitle(r.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),modifier=Modifier.fillMaxWidth());Text(if(r.limit==null) "Без ограничений" else "Куплено ${r.bought} из ${r.limit}",fontSize=10.sp,color=muted) };Column(horizontalAlignment=Alignment.End) { Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${r.price}", color = Color(0xFF17A5FF), fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(4.dp))
+                Image(painter = painterResource(R.drawable.skint), contentDescription = "Скинт", modifier = Modifier.size(16.dp), contentScale = ContentScale.Fit)
+            };PixelActionButton(if(r.limit!=null&&r.bought>=r.limit) "Куплено" else "Обменять",enabled=data.coins>=r.price&&(r.limit==null||r.bought<r.limit),onClick={onBuy(r)}) };IconButton(onClick={onRemove(r)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } } }
 }
 
 @Composable private fun InventoryScreen(data:AppData,fg:Color,muted:Color,card:Color,onUse:(List<OwnedItem>)->Unit) {
@@ -2073,7 +2077,16 @@ private fun taskMeta(t:TaskItem):String {
     val now=System.currentTimeMillis();val filtered=data.history.filter { h -> h.text.contains(search,true) && (kind=="Все операции" || (kind=="Начисления"&&h.kind=="earned") || (kind=="Покупки"&&h.kind=="spent") || (kind=="Использование"&&h.kind=="used")) && when(period){"За 7 дней"->now-h.date<7*86400000L;"За 30 дней"->now-h.date<30*86400000L;"За этот месяц"->Calendar.getInstance().run { timeInMillis=now;get(Calendar.MONTH)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.MONTH)&&get(Calendar.YEAR)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.YEAR) };else->true} }.sortedByDescending{it.date}
     Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинт заработано",card,fg,Modifier.weight(1f),valueColor=Color(0xFF17A5FF));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
     if(filtered.isEmpty()) EmptyState("Ничего не найдено","Измени поиск или параметры фильтра.",fg,card)
-    else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};Text(when(h.kind){"spent"->"−${h.amount}";"used"->"Использовано";else->"+${h.amount}"},color=if(h.kind=="spent")Color(0xFFFF8FBE) else Color(0xFF17A5FF),fontWeight=FontWeight.Bold) } } } }
+    else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};if (h.kind == "used") {
+                Text("Использовано", color = muted, fontWeight = FontWeight.Bold)
+            } else {
+                Text(
+                    if (h.kind == "spent") "−${h.amount}" else "+${h.amount}",
+                    modifier = Modifier.padding(end = 8.dp),
+                    color = if (h.kind == "spent") Color(0xFFFF8FBE) else Color(0xFF17A5FF),
+                    fontWeight = FontWeight.Bold
+                )
+            } } } } }
 }
 @Composable
 private fun HistoryFilterDropdown(
