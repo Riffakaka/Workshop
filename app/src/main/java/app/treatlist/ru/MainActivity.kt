@@ -3192,7 +3192,7 @@ private fun RewardEditor(
             }
         }
 
-        Text("Инвентарь", modifier = Modifier.padding(top = 18.dp), fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
+        Text("Инвентарь", modifier = Modifier.padding(top = 15.dp), fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
         Text(
             "После покупки награда появится в инвентаре, где можно отметить её использование.",
             fontSize = 8.sp,
