@@ -1969,11 +1969,11 @@ private fun TaskScreen(
                         Text(taskMeta(t), fontSize = 10.sp, color = muted)
                     }
 
-                    Text(
-                        "+${t.coins}",
-                        color = Color(0xFF17A5FF),
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("+${t.coins}", color = Color(0xFF17A5FF), fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(4.dp))
+                        Image(painter = painterResource(R.drawable.skint), contentDescription = "Скинт", modifier = Modifier.size(16.dp), contentScale = ContentScale.Fit)
+                    }
 
                     IconButton(onClick = { onDelete(t) }) {
                         Icon(
@@ -2019,11 +2019,11 @@ private fun TaskScreen(
                     )
                 }
 
-                Text(
-                    "+${t.coins}",
-                    color = Color(0xFF17A5FF),
-                    fontWeight = FontWeight.Bold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("+${t.coins}", color = Color(0xFF17A5FF), fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(4.dp))
+                    Image(painter = painterResource(R.drawable.skint), contentDescription = "Скинт", modifier = Modifier.size(16.dp), contentScale = ContentScale.Fit)
+                }
 
                 IconButton(onClick = { onDelete(t) }) {
                     Icon(Icons.Default.DeleteOutline, null, tint = muted)
@@ -2075,17 +2075,28 @@ private fun taskMeta(t:TaskItem):String {
         )
     }
     val now=System.currentTimeMillis();val filtered=data.history.filter { h -> h.text.contains(search,true) && (kind=="Все операции" || (kind=="Начисления"&&h.kind=="earned") || (kind=="Покупки"&&h.kind=="spent") || (kind=="Использование"&&h.kind=="used")) && when(period){"За 7 дней"->now-h.date<7*86400000L;"За 30 дней"->now-h.date<30*86400000L;"За этот месяц"->Calendar.getInstance().run { timeInMillis=now;get(Calendar.MONTH)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.MONTH)&&get(Calendar.YEAR)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.YEAR) };else->true} }.sortedByDescending{it.date}
-    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинт заработано",card,fg,Modifier.weight(1f),valueColor=Color(0xFF17A5FF));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинт заработано",card,fg,Modifier.weight(1f),valueColor=Color(0xFF17A5FF),currencyIcon=true);SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
     if(filtered.isEmpty()) EmptyState("Ничего не найдено","Измени поиск или параметры фильтра.",fg,card)
     else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};if (h.kind == "used") {
                 Text("Использовано", color = muted, fontWeight = FontWeight.Bold)
             } else {
-                Text(
-                    if (h.kind == "spent") "−${h.amount}" else "+${h.amount}",
+                Row(
                     modifier = Modifier.padding(end = 8.dp),
-                    color = if (h.kind == "spent") Color(0xFFFF8FBE) else Color(0xFF17A5FF),
-                    fontWeight = FontWeight.Bold
-                )
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (h.kind == "spent") "−${h.amount}" else "+${h.amount}",
+                        color = if (h.kind == "spent") Color(0xFFFF8FBE) else Color(0xFF17A5FF),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Image(
+                        painter = painterResource(R.drawable.skint),
+                        contentDescription = "Скинт",
+                        modifier = Modifier.size(15.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
             } } } } }
 }
 @Composable
@@ -2151,10 +2162,18 @@ private fun HistoryFilterDropdown(
 }
 
 @Composable
-private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:Modifier,valueColor:Color=NeonCyan) {
+private fun SummaryTile(value:String,label:String,card:Color,fg:Color,modifier:Modifier,valueColor:Color=NeonCyan,currencyIcon:Boolean=false) {
     Box(modifier.height(76.dp).infoTileSurface(Color(0xFF050A13), Color(0xFF32E3EB)),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Text(value,fontSize=25.sp,fontWeight=FontWeight.Bold,color=valueColor,fontFamily=HandjetFont)
+            if (currencyIcon) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(value,fontSize=25.sp,fontWeight=FontWeight.Bold,color=valueColor,fontFamily=HandjetFont)
+                    Spacer(Modifier.width(4.dp))
+                    Image(painter=painterResource(R.drawable.skint),contentDescription="Скинт",modifier=Modifier.size(20.dp),contentScale=ContentScale.Fit)
+                }
+            } else {
+                Text(value,fontSize=25.sp,fontWeight=FontWeight.Bold,color=valueColor,fontFamily=HandjetFont)
+            }
             Text(label,fontSize=13.sp,color=fg,fontFamily=HandjetFont)
         }
     }
