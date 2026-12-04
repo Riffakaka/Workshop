@@ -2224,7 +2224,7 @@ private fun TaskEditorWindowFrame(
                             start = frameWidth * 0.095f,
                             end = frameWidth * 0.095f,
                             top = frameHeight * 0.085f,
-                            bottom = frameHeight * 0.025f
+                            bottom = frameHeight * 0.035f
                         ),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -2590,7 +2590,7 @@ private fun TaskEditor(
                         fontSize = 8.sp,
                         fontFamily = PixelFont
                     ),
-                    label = { Text("Интервал, дней", fontSize = 8.sp, fontFamily = PixelFont) },
+                    label = { Text("Интервал, дней", fontSize = 8.sp, fontFamily = PixelFont, maxLines = 1, softWrap = false) },
                     singleLine = true,
                     colors = pixelFieldColors(),
                     shape = RoundedCornerShape(0.dp)
