@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -17,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -224,6 +226,8 @@ class MainActivity : ComponentActivity() {
 private fun WorkshopApp() {
     val context = LocalContext.current
     var data by remember { mutableStateOf(loadData(context)) }
+    var appResumed by remember { mutableStateOf(false) }
+    var taskClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("Задачи") }
     var taskDialog by remember { mutableStateOf(false) }
     var rewardDialog by remember { mutableStateOf(false) }
@@ -248,6 +252,33 @@ private fun WorkshopApp() {
         }
     }
     fun update(next: AppData) { data = next; saveData(context,next); ReminderScheduler.sync(context,next.tasks) }
+    DisposableEffect(context) {
+        var currentContext: Context = context
+        while (currentContext !is ComponentActivity && currentContext is ContextWrapper) {
+            currentContext = currentContext.baseContext
+        }
+        val activity = currentContext as? ComponentActivity
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    appResumed = true
+                    taskClock = System.currentTimeMillis()
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> appResumed = false
+                else -> Unit
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(appResumed, tab) {
+        if (appResumed && tab == "Задачи") {
+            while (true) {
+                taskClock = System.currentTimeMillis()
+                delay(60_000)
+            }
+        }
+    }
     LaunchedEffect(data.tasks) {
         while (true) {
             val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -377,7 +408,7 @@ private fun WorkshopApp() {
                     }
                     }
                 when(tab) {
-                    "Задачи" -> TaskScreen(data,fg,muted,card,{ editing=null;taskDialog=true },{ completing=it;completionQty=1 },{ deleting=it },{ editing=it;taskDialog=true })
+                    "Задачи" -> TaskScreen(data,taskClock,fg,muted,card,{ editing=null;taskDialog=true },{ completing=it;completionQty=1 },{ deleting=it },{ editing=it;taskDialog=true })
                     "Магазин" -> ShopScreen(data,fg,muted,card,{editingReward=null;rewardDialog=true},{ r -> buyingReward=r },{ r -> removingReward=r },{ r -> editingReward=r;rewardDialog=true })
                     "Инвентарь" -> InventoryScreen(data,fg,muted,card,{ stack -> using=stack;useQty=1 })
                     else -> HistoryScreen(data,fg,muted,card,search,{search=it},kind,{kind=it},period,{period=it})
@@ -1829,6 +1860,7 @@ private fun MarqueeTitle(
 @Composable
 private fun TaskScreen(
     data: AppData,
+    nowMillis: Long,
     fg: Color,
     muted: Color,
     card: Color,
@@ -1841,9 +1873,9 @@ private fun TaskScreen(
     val done = data.tasks.filter { it.done }
 
     val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val todayKey = dateFormat.format(Date())
+    val todayKey = dateFormat.format(Date(nowMillis))
 
-    val calendar = java.util.Calendar.getInstance()
+    val calendar = java.util.Calendar.getInstance().apply { time = Date(nowMillis) }
     calendar.add(java.util.Calendar.DAY_OF_YEAR, 1)
     val tomorrowKey = dateFormat.format(calendar.time)
 
