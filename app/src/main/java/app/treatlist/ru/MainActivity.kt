@@ -1827,13 +1827,178 @@ private fun MarqueeTitle(
     }
 }
 
-@Composable private fun TaskScreen(data:AppData,fg:Color,muted:Color,card:Color,onAdd:()->Unit,onComplete:(TaskItem)->Unit,onDelete:(TaskItem)->Unit,onEdit:(TaskItem)->Unit) {
-    val pending=data.tasks.filterNot{it.done};val done=data.tasks.filter{it.done}
-    ScreenHeader("Задачи","Что нужно сделать?",fg){PrimaryButton("Добавить",onAdd)}
-    LazyColumn { if(pending.isEmpty()) item { EmptyState("Пока нет задач","Добавь первое дело и назначь ему награду.",fg,card) }
-        items(pending,key={it.id}) { t -> ItemCard(card) { IconButton(onClick={onComplete(t)}) { Icon(Icons.Default.RadioButtonUnchecked,null,tint=Color(0xFFB96BE6)) };Column(Modifier.weight(1f).clickable{onEdit(t)}) { MarqueeTitle(t.title,color=if(fg==Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),modifier=Modifier.fillMaxWidth());Text(taskMeta(t),fontSize=10.sp,color=muted) };Text("+${t.coins}",color=Color(0xFF17A5FF),fontWeight=FontWeight.ExtraBold);IconButton(onClick={onDelete(t)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } }
-        if(done.isNotEmpty()) item { Text("Выполнено",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(top=15.dp,bottom=8.dp)) }
-        items(done,key={it.id}) { t -> ItemCard(card.copy(alpha=.65f)) { Icon(Icons.Default.CheckCircle,null,tint=Color(0xFFD94CF4));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f).clickable{onEdit(t)}) { MarqueeTitle(t.title,color=muted,modifier=Modifier.fillMaxWidth());Text(if(t.repeat=="Никогда") "Выполнено" else "Цикл завершён · ${t.completedCount}/${t.timesPerDay}",fontSize=10.sp,color=muted) };Text("+${t.coins}",color=Color(0xFF17A5FF),fontWeight=FontWeight.Bold);IconButton(onClick={onDelete(t)}){Icon(Icons.Default.DeleteOutline,null,tint=muted)} } }
+@Composable
+private fun TaskScreen(
+    data: AppData,
+    fg: Color,
+    muted: Color,
+    card: Color,
+    onAdd: () -> Unit,
+    onComplete: (TaskItem) -> Unit,
+    onDelete: (TaskItem) -> Unit,
+    onEdit: (TaskItem) -> Unit
+) {
+    val pending = data.tasks.filterNot { it.done }
+    val done = data.tasks.filter { it.done }
+
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val todayKey = dateFormat.format(Date())
+
+    val calendar = java.util.Calendar.getInstance()
+    calendar.add(java.util.Calendar.DAY_OF_YEAR, 1)
+    val tomorrowKey = dateFormat.format(calendar.time)
+
+    calendar.add(java.util.Calendar.DAY_OF_YEAR, -2)
+    val yesterdayKey = dateFormat.format(calendar.time)
+
+    val anytime = pending.filter { it.whenLabel == "В любое время" }
+
+    val overdue = pending.filter {
+        it.whenLabel != "В любое время" &&
+        it.date == yesterdayKey
+    }
+
+    val datedTasks = pending.filter {
+        it.whenLabel != "В любое время" &&
+        !it.date.isNullOrBlank() &&
+        it.date!! >= todayKey
+    }
+
+    val today = datedTasks.filter { it.date == todayKey }
+    val tomorrow = datedTasks.filter { it.date == tomorrowKey }
+
+    val dated = datedTasks
+        .filter { it.date!! > tomorrowKey }
+        .groupBy { it.date!! }
+        .toSortedMap()
+
+    val groups = buildList<Pair<String, List<TaskItem>>> {
+        if (today.isNotEmpty()) add("Сегодня" to today)
+        if (tomorrow.isNotEmpty()) add("Завтра" to tomorrow)
+
+        dated.forEach { (date, tasks) ->
+            val label = runCatching {
+                SimpleDateFormat("d MMMM", Locale("ru"))
+                    .format(dateFormat.parse(date)!!)
+            }.getOrDefault(date)
+            add(label to tasks)
+        }
+
+        if (overdue.isNotEmpty()) add("Просроченные" to overdue)
+        if (anytime.isNotEmpty()) add("В любое время" to anytime)
+    }
+
+    ScreenHeader("Задачи", "Что нужно сделать?", fg) {
+        PrimaryButton("Добавить", onAdd)
+    }
+
+    LazyColumn {
+        if (groups.isEmpty()) {
+            item {
+                EmptyState(
+                    "Пока нет задач",
+                    "Добавь первое дело и назначь ему награду.",
+                    fg,
+                    card
+                )
+            }
+        }
+
+        groups.forEachIndexed { index, (label, tasks) ->
+            item(key = "task-group-$index-$label") {
+                Text(
+                    label,
+                    fontWeight = FontWeight.Bold,
+                    color = muted,
+                    modifier = Modifier.padding(
+                        top = if (index == 0) 4.dp else 15.dp,
+                        bottom = 8.dp
+                    )
+                )
+            }
+
+            items(tasks, key = { it.id }) { t ->
+                ItemCard(card) {
+                    IconButton(onClick = { onComplete(t) }) {
+                        Icon(
+                            Icons.Default.RadioButtonUnchecked,
+                            null,
+                            tint = Color(0xFFB96BE6)
+                        )
+                    }
+
+                    Column(
+                        Modifier.weight(1f).clickable { onEdit(t) }
+                    ) {
+                        MarqueeTitle(
+                            t.title,
+                            color = if (fg == Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(taskMeta(t), fontSize = 10.sp, color = muted)
+                    }
+
+                    Text(
+                        "+${t.coins}",
+                        color = Color(0xFF17A5FF),
+                        fontWeight = FontWeight.ExtraBold
+                    )
+
+                    IconButton(onClick = { onDelete(t) }) {
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            null,
+                            tint = muted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (done.isNotEmpty()) {
+            item {
+                Text(
+                    "Выполнено",
+                    fontWeight = FontWeight.Bold,
+                    color = muted,
+                    modifier = Modifier.padding(top = 15.dp, bottom = 8.dp)
+                )
+            }
+        }
+
+        items(done, key = { it.id }) { t ->
+            ItemCard(card.copy(alpha = .65f)) {
+                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFD94CF4))
+                Spacer(Modifier.width(12.dp))
+
+                Column(
+                    Modifier.weight(1f).clickable { onEdit(t) }
+                ) {
+                    MarqueeTitle(
+                        t.title,
+                        color = muted,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        if (t.repeat == "Никогда") "Выполнено"
+                        else "Цикл завершён · ${t.completedCount}/${t.timesPerDay}",
+                        fontSize = 10.sp,
+                        color = muted
+                    )
+                }
+
+                Text(
+                    "+${t.coins}",
+                    color = Color(0xFF17A5FF),
+                    fontWeight = FontWeight.Bold
+                )
+
+                IconButton(onClick = { onDelete(t) }) {
+                    Icon(Icons.Default.DeleteOutline, null, tint = muted)
+                }
+            }
+        }
     }
 }
 private fun taskMeta(t:TaskItem):String {
