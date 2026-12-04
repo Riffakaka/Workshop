@@ -2275,12 +2275,14 @@ private fun TaskEditorWindowFrame(
                                 content = upperContent
                             )
 
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(10.dp))
 
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                                 content = { repeatControl() }
                             )
+
+                            Spacer(Modifier.height(10.dp))
 
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -2465,6 +2467,7 @@ private fun TaskEditor(
             )
         }
 
+        Spacer(Modifier.height(10.dp))
         Text(
             "Когда",
             fontWeight = FontWeight.SemiBold,
