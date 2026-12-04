@@ -3171,7 +3171,7 @@ private fun RewardEditor(
                 limit,
                 { limit = it.filter(Char::isDigit) },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-                label = { Text("Количество покупок") },
+                label = { Text("Количество покупок", fontFamily = PixelFont, fontSize = 8.sp) },
                 singleLine = true,
                 colors = pixelFieldColors(),
                 shape = RoundedCornerShape(0.dp)
