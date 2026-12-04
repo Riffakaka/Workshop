@@ -508,7 +508,7 @@ private fun WorkshopApp() {
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
                     color = NeonCyan,
-                    fontFamily = HandjetFont
+                    fontFamily = PixelFont
                 )
                 Slider(
                     value = qty.toFloat(),
@@ -756,7 +756,8 @@ private fun DeleteConfirmDialog(
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        fontFamily = PixelFont
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -767,6 +768,7 @@ private fun DeleteConfirmDialog(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
+                        fontFamily = PixelFont,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -778,6 +780,7 @@ private fun DeleteConfirmDialog(
                         color = Color.White,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
+                        fontFamily = PixelFont,
                         lineHeight = 16.sp,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis
@@ -832,7 +835,7 @@ private fun DeleteDialogImageButton(
             color = Color.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = HandjetFont
+            fontFamily = PixelFont
         )
     }
 }
@@ -883,7 +886,8 @@ private fun UseConfirmDialog(
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        fontFamily = PixelFont
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -894,6 +898,7 @@ private fun UseConfirmDialog(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
+                        fontFamily = PixelFont,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -904,7 +909,8 @@ private fun UseConfirmDialog(
                         text = "Количество экземпляров",
                         color = Color.White,
                         fontSize = 13.sp,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        fontFamily = PixelFont
                     )
 
                     Text(
@@ -912,7 +918,7 @@ private fun UseConfirmDialog(
                         color = NeonCyan,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = HandjetFont
+                        fontFamily = PixelFont
                     )
 
                     if (maxQuantity > 1) {
@@ -988,7 +994,7 @@ private fun UseDialogImageButton(
             color = Color.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = HandjetFont
+            fontFamily = PixelFont
         )
     }
 }
@@ -1040,7 +1046,8 @@ private fun WorkshopActionDialog(
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        fontFamily = PixelFont
                     )
 
                     Spacer(Modifier.height(8.dp))
@@ -1051,6 +1058,7 @@ private fun WorkshopActionDialog(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
+                        fontFamily = PixelFont,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1063,7 +1071,13 @@ private fun WorkshopActionDialog(
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = content
+                        content = {
+                            CompositionLocalProvider(
+                                LocalTextStyle provides TextStyle(fontFamily = PixelFont)
+                            ) {
+                                content()
+                            }
+                        }
                     )
 
                     Spacer(Modifier.height(10.dp))
