@@ -2017,6 +2017,42 @@ private fun PixelChoice(
 }
 
 @Composable
+private fun EditorImageButton(
+    text: String,
+    imageRes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val imageAlpha = if (enabled) 1f else 0.4f
+
+    Box(
+        modifier = modifier
+            .aspectRatio(378f / 74f)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(imageRes),
+            contentDescription = text,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds,
+            alpha = imageAlpha
+        )
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = imageAlpha),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = PixelFont,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
 private fun EditorWindowFrame(
     title: String,
     onDismiss: () -> Unit,
@@ -2118,34 +2154,19 @@ private fun EditorWindowFrame(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        EditorImageButton(
+                            text = saveText,
+                            imageRes = R.drawable.btn_add_save,
                             onClick = onSave,
-                            enabled = saveEnabled,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(0.dp),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = NeonCyan,
-                                disabledContentColor = Color(0xFF52677D)
-                            )
-                        ) {
-                            Text(
-                                saveText,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PixelFont
-                            )
-                        }
-
-                        TextButton(
+                            enabled = saveEnabled
+                        )
+                        EditorImageButton(
+                            text = "Отмена",
+                            imageRes = R.drawable.btn_cancel,
                             onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(0.dp),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = NeonViolet
-                            )
-                        ) {
-                            Text("Отмена", fontSize = 8.sp, fontFamily = PixelFont)
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -2276,34 +2297,19 @@ private fun TaskEditorWindowFrame(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        EditorImageButton(
+                            text = saveText,
+                            imageRes = R.drawable.btn_add_save,
                             onClick = onSave,
-                            enabled = saveEnabled,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            shape = RoundedCornerShape(0.dp),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = NeonCyan,
-                                disabledContentColor = Color(0xFF52677D)
-                            )
-                        ) {
-                            Text(
-                                saveText,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PixelFont
-                            )
-                        }
-
-                        TextButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = saveEnabled
+                        )
+                        EditorImageButton(
+                            text = "Отмена",
+                            imageRes = R.drawable.btn_cancel,
                             onClick = onDismiss,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            shape = RoundedCornerShape(0.dp),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = NeonViolet
-                            )
-                        ) {
-                            Text("Отмена", fontSize = 8.sp, fontFamily = PixelFont)
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
