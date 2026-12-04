@@ -538,7 +538,7 @@ private fun WorkshopApp() {
 
     removingReward?.let { reward ->
         DeleteConfirmDialog(
-            title = "Удалить награду?",
+            title = "Удалить награду",
             itemName = reward.title,
             message = "Награда будет удалена из магазина. Уже полученные экземпляры в инвентаре не затрагиваются.",
             onDelete = {
@@ -636,7 +636,7 @@ private fun WorkshopApp() {
     }
     deleting?.let { task ->
         DeleteConfirmDialog(
-            title = "Удалить задачу?",
+            title = "Удалить задачу",
             itemName = task.title,
             message = "Ты точно хочешь удалить эту задачу?",
             onDelete = {
