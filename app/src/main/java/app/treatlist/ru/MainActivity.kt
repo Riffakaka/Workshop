@@ -2910,6 +2910,7 @@ private fun TaskEditor(
         if (date != null && whenLabel == "Выбрать дату") {
             Spacer(Modifier.height(6.dp))
             Text("Дата: $date", color = Purple)
+            Spacer(Modifier.height(6.dp))
         }
         },
         repeatContent = {
