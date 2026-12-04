@@ -3150,32 +3150,46 @@ private fun RewardEditor(
             shape = RoundedCornerShape(0.dp)
         )
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Лимит покупок", modifier = Modifier.weight(1f), color = Color(0xFFE4F2FF))
-            Switch(
-                limited,
-                { limited = it },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFF03111C),
-                    checkedTrackColor = NeonCyan,
-                    checkedBorderColor = NeonCyan,
-                    uncheckedThumbColor = Color(0xFF8299B2),
-                    uncheckedTrackColor = Color(0xFF172A40),
-                    uncheckedBorderColor = PanelBorder
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Лимит покупок", modifier = Modifier.weight(1f), color = Color(0xFFE4F2FF))
+                Switch(
+                    limited,
+                    { limited = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(0xFF03111C),
+                        checkedTrackColor = NeonCyan,
+                        checkedBorderColor = NeonCyan,
+                        uncheckedThumbColor = Color(0xFF8299B2),
+                        uncheckedTrackColor = Color(0xFF172A40),
+                        uncheckedBorderColor = PanelBorder
+                    )
                 )
-            )
-        }
+            }
 
-        if (limited) {
-            OutlinedTextField(
-                limit,
-                { limit = it.filter(Char::isDigit) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                label = { Text("Количество покупок", fontFamily = PixelFont, fontSize = 8.sp) },
-                singleLine = true,
-                colors = pixelFieldColors(),
-                shape = RoundedCornerShape(0.dp)
-            )
+            if (limited) {
+                OutlinedTextField(
+                    limit,
+                    { limit = it.filter(Char::isDigit) },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    label = {
+                        Text(
+                            "Количество покупок",
+                            style = TextStyle(
+                                fontFamily = PixelFont,
+                                fontSize = 8.sp,
+                                color = Color(0xFFE4F2FF)
+                            )
+                        )
+                    },
+                    singleLine = true,
+                    colors = pixelFieldColors(),
+                    shape = RoundedCornerShape(0.dp)
+                )
+            }
         }
 
         Text("Инвентарь", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
