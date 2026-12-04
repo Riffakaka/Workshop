@@ -2364,18 +2364,18 @@ private fun TaskEditorWindowFrame(
             val screenHeight = LocalConfiguration.current.screenHeightDp.dp
             val frameWidth = minOf(
                 maxWidth * 0.94f,
-                screenHeight * 0.84f * (1060f / 1800f),
+                screenHeight * 0.84f * (1060f / 1464f),
                 430.dp
             )
-            val frameHeight = frameWidth * (1800f / 1060f)
+            val frameHeight = frameWidth * (1464f / 1060f)
 
             Box(
                 modifier = Modifier
                     .width(frameWidth)
-                    .aspectRatio(1060f / 1800f)
+                    .aspectRatio(1060f / 1464f)
             ) {
                 Image(
-                    painter = painterResource(R.drawable.mega_window_frame),
+                    painter = painterResource(R.drawable.task_editor_frame),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.FillBounds
