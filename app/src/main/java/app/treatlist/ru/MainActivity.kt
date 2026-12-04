@@ -2257,13 +2257,7 @@ private fun TaskEditorWindowFrame(
                             .verticalScroll(rememberScrollState())
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(
-                                    (frameHeight * 0.77f - 32.dp)
-                                        .coerceAtLeast(80.dp)
-                                ),
-                            verticalArrangement = Arrangement.Top
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2271,31 +2265,29 @@ private fun TaskEditorWindowFrame(
                                 content = { titleField() }
                             )
 
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(16.dp))
 
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                verticalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     content = rewardContent
                                 )
 
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     content = whenContent
                                 )
 
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     content = repeatContent
                                 )
 
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     content = reminderContent
                                 )
                             }
