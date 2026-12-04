@@ -499,13 +499,13 @@ private fun WorkshopApp() {
             Text(
                 "Цена за штуку: ${skintAmount(reward.price)}",
                 color = Color.White,
-                fontSize = 14.sp
+                fontSize = 11.sp
             )
 
             if (maxQty > 1) {
                 Text(
                     "$qty шт.",
-                    fontSize = 25.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = NeonCyan,
                     fontFamily = PixelFont
@@ -532,15 +532,15 @@ private fun WorkshopApp() {
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("1 шт.", fontSize = 11.sp, color = Color(0xFFB7D4E5))
-                    Text("$maxQty шт.", fontSize = 11.sp, color = Color(0xFFB7D4E5))
+                    Text("1 шт.", fontSize = 9.sp, color = Color(0xFFB7D4E5))
+                    Text("$maxQty шт.", fontSize = 9.sp, color = Color(0xFFB7D4E5))
                 }
             } else {
                 Text(
                     if (maxQty == 1) "Количество: 1 шт."
                     else "Недостаточно скинта или товар закончился",
                     color = if (maxQty == 1) NeonCyan else Color(0xFFFF729D),
-                    fontSize = 13.sp
+                    fontSize = 10.sp
                 )
             }
 
@@ -560,7 +560,7 @@ private fun WorkshopApp() {
                 Text(
                     "Остаток лимита: $remainingLimit шт.",
                     color = Color(0xFFB7D4E5),
-                    fontSize = 13.sp
+                    fontSize = 10.sp
                 )
             }
         }
@@ -754,7 +754,7 @@ private fun DeleteConfirmDialog(
                     Text(
                         text = title,
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont
@@ -765,7 +765,7 @@ private fun DeleteConfirmDialog(
                     Text(
                         text = itemName,
                         color = Color(0xFFA6F5FF),
-                        fontSize = 16.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
@@ -778,10 +778,10 @@ private fun DeleteConfirmDialog(
                     Text(
                         text = message,
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 9.sp,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
-                        lineHeight = 16.sp,
+                        lineHeight = 12.sp,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -833,7 +833,7 @@ private fun DeleteDialogImageButton(
         Text(
             text = text,
             color = Color.White,
-            fontSize = 13.sp,
+            fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = PixelFont
         )
@@ -884,7 +884,7 @@ private fun UseConfirmDialog(
                     Text(
                         text = "Использовать награду?",
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont
@@ -895,7 +895,7 @@ private fun UseConfirmDialog(
                     Text(
                         text = itemName,
                         color = Color(0xFFA6F5FF),
-                        fontSize = 16.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
@@ -908,7 +908,7 @@ private fun UseConfirmDialog(
                     Text(
                         text = "Количество экземпляров",
                         color = Color.White,
-                        fontSize = 13.sp,
+                        fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont
                     )
@@ -916,7 +916,7 @@ private fun UseConfirmDialog(
                     Text(
                         text = "$quantity из $maxQuantity",
                         color = NeonCyan,
-                        fontSize = 25.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = PixelFont
                     )
@@ -992,7 +992,7 @@ private fun UseDialogImageButton(
         Text(
             text = text,
             color = Color.White,
-            fontSize = 13.sp,
+            fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = PixelFont
         )
@@ -1044,7 +1044,7 @@ private fun WorkshopActionDialog(
                     Text(
                         text = title,
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont
@@ -1055,7 +1055,7 @@ private fun WorkshopActionDialog(
                     Text(
                         text = itemName,
                         color = Color(0xFFA6F5FF),
-                        fontSize = 16.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
@@ -1073,7 +1073,7 @@ private fun WorkshopActionDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         content = {
                             CompositionLocalProvider(
-                                LocalTextStyle provides TextStyle(fontFamily = PixelFont)
+                                LocalTextStyle provides TextStyle(fontFamily = PixelFont, fontSize = 11.sp)
                             ) {
                                 content()
                             }
