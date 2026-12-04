@@ -2223,7 +2223,7 @@ private fun EditorWindowFrame(
     onSave: () -> Unit,
     saveEnabled: Boolean,
     saveText: String,
-    frameRes: Int = R.drawable.mega_window_frame,
+    frameRes: Int = R.drawable.task_editor_frame,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
@@ -2234,19 +2234,14 @@ private fun EditorWindowFrame(
             modifier = Modifier.fillMaxWidth().imePadding(),
             contentAlignment = Alignment.Center
         ) {
-            // Геометрия рамки не зависит от высоты, уменьшенной клавиатурой.
             val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-            val maxFrameWidth = minOf(
+            val frameWidth = minOf(
                 maxWidth * 0.94f,
-                screenHeight * 0.84f * (1060f / 1800f),
+                screenHeight * 0.84f * (1060f / 1464f),
                 430.dp
             )
-            val maxFrameHeight = maxFrameWidth * (1800f / 1060f)
-            // Фиксированная геометрия: содержимое больше не меняет размер рамки.
-            val frameHeight = maxFrameHeight
-            val frameWidth = maxFrameWidth
-
-            // Минимальная высота полей рассчитывается по фактической рамке.
+            val frameHeight = frameWidth * (1464f / 1060f)
+            val oldFrameHeight = frameWidth * (1800f / 1060f)
             val minBodyHeight =
                 (frameHeight * 0.795f - 32.dp).coerceAtLeast(80.dp)
 
@@ -2266,11 +2261,12 @@ private fun EditorWindowFrame(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            start = frameWidth * 0.10f,
-                            end = frameWidth * 0.10f,
-                            top = frameHeight * 0.065f,
-                            bottom = frameHeight * 0.025f
-                        )
+                            start = frameWidth * 0.095f,
+                            end = frameWidth * 0.095f,
+                            top = frameHeight * 0.085f,
+                            bottom = frameHeight * 0.035f
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
                         title,
@@ -2299,13 +2295,12 @@ private fun EditorWindowFrame(
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 4.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minBodyHeight),
-                            verticalArrangement = Arrangement.SpaceEvenly,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             content = content
                         )
                     }
@@ -2314,7 +2309,7 @@ private fun EditorWindowFrame(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(frameHeight * 0.115f),
+                            .height(oldFrameHeight * 0.115f),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
