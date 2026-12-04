@@ -2,7 +2,6 @@ package app.treatlist.ru
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.DatePickerDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -2487,6 +2486,241 @@ private fun TaskEditorWindowFrame(
     }
 }
 
+
+@Composable
+private fun PixelDatePickerDialog(
+    initialDate: String?,
+    onDismiss: () -> Unit,
+    onDateSelected: (String) -> Unit
+) {
+    val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+    val todayKey = remember { dateFormat.format(Date()) }
+
+    var selectedDate by remember(initialDate) {
+        mutableStateOf(initialDate ?: todayKey)
+    }
+
+    var visibleMonth by remember(initialDate) {
+        mutableStateOf(
+            Calendar.getInstance().apply {
+                val parsed = initialDate?.let {
+                    runCatching { dateFormat.parse(it) }.getOrNull()
+                }
+                if (parsed != null) time = parsed
+                set(Calendar.DAY_OF_MONTH, 1)
+            }
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            val panelWidth = minOf(maxWidth * 0.92f, 360.dp)
+
+            Column(
+                modifier = Modifier
+                    .width(panelWidth)
+                    .background(Color(0xFF071321), RoundedCornerShape(8.dp))
+                    .border(1.5.dp, NeonCyan, RoundedCornerShape(8.dp))
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "ВЫБОР ДАТЫ",
+                    color = NeonCyan,
+                    fontSize = 11.sp,
+                    fontFamily = PixelFont,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(Color(0xFF10263B), RoundedCornerShape(4.dp))
+                            .border(1.dp, PanelBorder, RoundedCornerShape(4.dp))
+                            .clickable {
+                                visibleMonth = (visibleMonth.clone() as Calendar).apply {
+                                    add(Calendar.MONTH, -1)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("‹", color = NeonCyan, fontSize = 26.sp)
+                    }
+
+                    val monthTitle = SimpleDateFormat(
+                        "LLLL yyyy", Locale("ru")
+                    ).format(visibleMonth.time).replaceFirstChar { it.uppercase() }
+
+                    Text(
+                        monthTitle,
+                        color = Color(0xFFE4F2FF),
+                        fontSize = 11.sp,
+                        fontFamily = PixelFont,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(Color(0xFF10263B), RoundedCornerShape(4.dp))
+                            .border(1.dp, PanelBorder, RoundedCornerShape(4.dp))
+                            .clickable {
+                                visibleMonth = (visibleMonth.clone() as Calendar).apply {
+                                    add(Calendar.MONTH, 1)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("›", color = NeonCyan, fontSize = 26.sp)
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС").forEach {
+                        Box(
+                            modifier = Modifier.weight(1f).height(30.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                it,
+                                color = NeonViolet,
+                                fontSize = 8.sp,
+                                fontFamily = PixelFont
+                            )
+                        }
+                    }
+                }
+
+                val firstDay = visibleMonth.clone() as Calendar
+                firstDay.set(Calendar.DAY_OF_MONTH, 1)
+                val offset = (firstDay.get(Calendar.DAY_OF_WEEK) + 5) % 7
+                val daysInMonth = firstDay.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+                repeat(6) { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        repeat(7) { weekday ->
+                            val day = week * 7 + weekday - offset + 1
+
+                            if (day in 1..daysInMonth) {
+                                val dayCalendar = visibleMonth.clone() as Calendar
+                                dayCalendar.set(Calendar.DAY_OF_MONTH, day)
+                                val dayKey = dateFormat.format(dayCalendar.time)
+                                val isSelected = selectedDate == dayKey
+                                val isToday = todayKey == dayKey
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(39.dp)
+                                        .padding(2.dp)
+                                        .background(
+                                            if (isSelected) Color(0xFF17445A)
+                                            else Color(0xFF0B1C2D),
+                                            RoundedCornerShape(4.dp)
+                                        )
+                                        .border(
+                                            if (isSelected || isToday) 1.dp else 0.5.dp,
+                                            when {
+                                                isSelected -> NeonCyan
+                                                isToday -> NeonViolet
+                                                else -> Color(0xFF20364A)
+                                            },
+                                            RoundedCornerShape(4.dp)
+                                        )
+                                        .clickable { selectedDate = dayKey },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        day.toString(),
+                                        color = if (isSelected) NeonCyan
+                                            else Color(0xFFE4F2FF),
+                                        fontSize = 10.sp,
+                                        fontFamily = PixelFont,
+                                        fontWeight = if (isSelected) FontWeight.Bold
+                                            else FontWeight.Normal
+                                    )
+                                }
+                            } else {
+                                Spacer(
+                                    Modifier.weight(1f).height(39.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    "Выбрано: $selectedDate",
+                    color = Color(0xFFB1C4D8),
+                    fontSize = 9.sp,
+                    fontFamily = PixelFont
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .background(Color(0xFF172A40), RoundedCornerShape(4.dp))
+                            .border(1.dp, PanelBorder, RoundedCornerShape(4.dp))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "ОТМЕНА",
+                            color = Color(0xFFB1C4D8),
+                            fontSize = 8.sp,
+                            fontFamily = PixelFont
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .background(Color(0xFF123B4B), RoundedCornerShape(4.dp))
+                            .border(1.dp, NeonCyan, RoundedCornerShape(4.dp))
+                            .clickable {
+                                onDateSelected(selectedDate)
+                                onDismiss()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "ВЫБРАТЬ",
+                            color = NeonCyan,
+                            fontSize = 8.sp,
+                            fontFamily = PixelFont
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun TaskEditor(
     existing: TaskItem?,
@@ -2513,6 +2747,7 @@ private fun TaskEditor(
         mutableStateOf(existing?.whenLabel ?: "В любое время")
     }
     var date by remember(existing?.id) { mutableStateOf(existing?.date) }
+    var showCalendar by remember(existing?.id) { mutableStateOf(false) }
     var repeat by remember(existing?.id) {
         mutableStateOf(existing?.repeat ?: "Никогда")
     }
@@ -2665,18 +2900,7 @@ private fun TaskEditor(
                     onClick = {
                         whenLabel = label
                         if (label == "Выбрать дату") {
-                            val c = Calendar.getInstance()
-                            DatePickerDialog(
-                                context,
-                                { _, y, m, d ->
-                                    date = String.format(
-                                        "%04d-%02d-%02d", y, m + 1, d
-                                    )
-                                },
-                                c.get(Calendar.YEAR),
-                                c.get(Calendar.MONTH),
-                                c.get(Calendar.DAY_OF_MONTH)
-                            ).show()
+                            showCalendar = true
                         }
                     }
                 )
@@ -2684,6 +2908,7 @@ private fun TaskEditor(
         }
 
         if (date != null && whenLabel == "Выбрать дату") {
+            Spacer(Modifier.height(6.dp))
             Text("Дата: $date", color = Purple)
         }
         },
@@ -2849,6 +3074,14 @@ private fun TaskEditor(
         }
         }
     )
+
+    if (showCalendar) {
+        PixelDatePickerDialog(
+            initialDate = date,
+            onDismiss = { showCalendar = false },
+            onDateSelected = { date = it }
+        )
+    }
 }
 
 @Composable
