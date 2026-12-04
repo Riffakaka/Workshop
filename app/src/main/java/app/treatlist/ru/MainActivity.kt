@@ -2463,7 +2463,12 @@ private fun TaskEditor(
                 custom,
                 { custom = it.filter(Char::isDigit) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                label = { Text("Количество скинт") },
+                textStyle = TextStyle(
+                    color = Color(0xFFE4F2FF),
+                    fontSize = 8.sp,
+                    fontFamily = PixelFont
+                ),
+                label = { Text("Количество скинта", fontSize = 8.sp, fontFamily = PixelFont) },
                 singleLine = true,
                 colors = pixelFieldColors(),
                 shape = RoundedCornerShape(0.dp)
@@ -2580,7 +2585,12 @@ private fun TaskEditor(
                     interval,
                     { interval = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                    label = { Text("Интервал, дней", fontSize = 10.sp) },
+                    textStyle = TextStyle(
+                        color = Color(0xFFE4F2FF),
+                        fontSize = 8.sp,
+                        fontFamily = PixelFont
+                    ),
+                    label = { Text("Интервал, дней", fontSize = 8.sp, fontFamily = PixelFont) },
                     singleLine = true,
                     colors = pixelFieldColors(),
                     shape = RoundedCornerShape(0.dp)
@@ -2590,7 +2600,12 @@ private fun TaskEditor(
                     times,
                     { times = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                    label = { Text("Раз за цикл", fontSize = 10.sp) },
+                    textStyle = TextStyle(
+                        color = Color(0xFFE4F2FF),
+                        fontSize = 8.sp,
+                        fontFamily = PixelFont
+                    ),
+                    label = { Text("Раз за цикл", fontSize = 8.sp, fontFamily = PixelFont) },
                     singleLine = true,
                     colors = pixelFieldColors(),
                     shape = RoundedCornerShape(0.dp)
@@ -2601,7 +2616,12 @@ private fun TaskEditor(
                 interval,
                 { interval = it.filter(Char::isDigit) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                label = { Text("Каждые N дней") },
+                textStyle = TextStyle(
+                    color = Color(0xFFE4F2FF),
+                    fontSize = 8.sp,
+                    fontFamily = PixelFont
+                ),
+                label = { Text("Каждые N дней", fontSize = 8.sp, fontFamily = PixelFont) },
                 singleLine = true,
                 colors = pixelFieldColors(),
                 shape = RoundedCornerShape(0.dp)
@@ -2611,7 +2631,12 @@ private fun TaskEditor(
                 times,
                 { times = it.filter(Char::isDigit) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                label = { Text("Сколько раз за цикл") },
+                textStyle = TextStyle(
+                    color = Color(0xFFE4F2FF),
+                    fontSize = 8.sp,
+                    fontFamily = PixelFont
+                ),
+                label = { Text("Сколько раз за цикл", fontSize = 8.sp, fontFamily = PixelFont) },
                 singleLine = true,
                 colors = pixelFieldColors(),
                 shape = RoundedCornerShape(0.dp)
