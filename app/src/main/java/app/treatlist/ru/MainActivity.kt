@@ -3116,6 +3116,7 @@ private fun RewardEditor(
             )
         }
     ) {
+        Spacer(Modifier.height(4.dp))
         Text("Что тебе хочется получить?", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
         OutlinedTextField(
             title,
@@ -3138,6 +3139,7 @@ private fun RewardEditor(
             shape = RoundedCornerShape(0.dp)
         )
 
+        Spacer(Modifier.height(4.dp))
         Text("Цена в скинтах", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
         OutlinedTextField(
             price,
