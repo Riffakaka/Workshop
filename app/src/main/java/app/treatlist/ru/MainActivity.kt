@@ -2507,6 +2507,8 @@ private fun TaskEditor(
                 color = NeonCyan
             )
 
+            Spacer(Modifier.height(4.dp))
+
             val repeatOptions = listOf(
                 "Никогда",
                 "Каждый день",
