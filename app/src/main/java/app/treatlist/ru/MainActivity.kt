@@ -2432,7 +2432,12 @@ private fun TaskEditor(
         )
         },
         upperContent = {
-        Text("Награда", fontWeight = FontWeight.SemiBold)
+        Text(
+            "Награда",
+            fontWeight = FontWeight.SemiBold,
+            color = NeonCyan
+        )
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -2460,7 +2465,12 @@ private fun TaskEditor(
             )
         }
 
-        Text("Когда", fontWeight = FontWeight.SemiBold)
+        Text(
+            "Когда",
+            fontWeight = FontWeight.SemiBold,
+            color = NeonCyan
+        )
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
