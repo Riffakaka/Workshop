@@ -929,48 +929,57 @@ private fun UseConfirmDialog(
 
                     Spacer(Modifier.height(12.dp))
 
-                    Text(
-                        text = "Количество экземпляров",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        textAlign = TextAlign.Center,
-                        fontFamily = PixelFont
-                    )
-
-                    Spacer(Modifier.height(5.dp))
-
-                    Text(
-                        text = "$quantity из $maxQuantity",
-                        color = NeonCyan,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = PixelFont
-                    )
-
-                    if (maxQuantity > 1) {
-                        Slider(
-                            value = quantity.toFloat(),
-                            onValueChange = {
-                                onQuantityChange(
-                                    it.toInt().coerceIn(1, maxQuantity)
-                                )
-                            },
-                            valueRange = 1f..maxQuantity.toFloat(),
-                            steps = (maxQuantity - 2).coerceAtLeast(0),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(26.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color(0xFF17A5FF),
-                                activeTrackColor = NeonCyan,
-                                inactiveTrackColor = Color(0xFF29465C),
-                                activeTickColor = Color(0xFF071321),
-                                inactiveTickColor = Color(0xFF7895A8)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Количество экземпляров",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center,
+                                fontFamily = PixelFont
                             )
-                        )
-                    }
 
-                    Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.height(5.dp))
+
+                            Text(
+                                text = "$quantity из $maxQuantity",
+                                color = NeonCyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PixelFont
+                            )
+
+                            if (maxQuantity > 1) {
+                                Slider(
+                                    value = quantity.toFloat(),
+                                    onValueChange = {
+                                        onQuantityChange(
+                                            it.toInt().coerceIn(1, maxQuantity)
+                                        )
+                                    },
+                                    valueRange = 1f..maxQuantity.toFloat(),
+                                    steps = (maxQuantity - 2).coerceAtLeast(0),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(26.dp),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Color(0xFF17A5FF),
+                                        activeTrackColor = NeonCyan,
+                                        inactiveTrackColor = Color(0xFF29465C),
+                                        activeTickColor = Color(0xFF071321),
+                                        inactiveTickColor = Color(0xFF7895A8)
+                                    )
+                                )
+                            }
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
