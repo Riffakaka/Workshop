@@ -791,19 +791,24 @@ private fun DeleteConfirmDialog(
 
                     Spacer(Modifier.height(8.dp))
 
-                    Text(
-                        text = message,
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        textAlign = TextAlign.Center,
-                        fontFamily = PixelFont,
-                        modifier = Modifier.fillMaxWidth(),
-                        lineHeight = 12.sp,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Spacer(Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = message,
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            textAlign = TextAlign.Center,
+                            fontFamily = PixelFont,
+                            modifier = Modifier.fillMaxWidth(),
+                            lineHeight = 12.sp,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
