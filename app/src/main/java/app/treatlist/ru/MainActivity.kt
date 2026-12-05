@@ -908,7 +908,7 @@ private fun DeleteConfirmDialog(
                         Text(
                             text = message,
                             color = Color.White,
-                            fontSize = 10.sp,
+                            fontSize = if (message.startsWith("Награда будет удалена")) 9.sp else 10.sp,
                             textAlign = if (message.startsWith("Награда будет удалена")) {
                                 TextAlign.Justify
                             } else {
