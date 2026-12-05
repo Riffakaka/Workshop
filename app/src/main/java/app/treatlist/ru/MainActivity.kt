@@ -3184,8 +3184,19 @@ private fun TaskEditor(
             OutlinedTextField(
                 reminderTime,
                 { reminderTime = it },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                label = { Text("Время (ЧЧ:ММ)") },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                textStyle = TextStyle(
+                    fontFamily = PixelFont,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp
+                ),
+                label = {
+                    Text(
+                        "Время (ЧЧ:ММ)",
+                        fontFamily = PixelFont,
+                        fontSize = 9.sp
+                    )
+                },
                 singleLine = true,
                 colors = pixelFieldColors(),
                 shape = RoundedCornerShape(0.dp)
