@@ -794,7 +794,8 @@ private fun DeleteConfirmDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .offset(y = (-8).dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
