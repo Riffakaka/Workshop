@@ -551,6 +551,7 @@ private fun WorkshopApp() {
             centerContent = true,
             titleFontSize = 11,
             singleLineTitle = true,
+            contentTopGap = 6,
             onCancel = { buyingReward = null },
             onConfirm = {
                 val currentAffordable =
@@ -639,10 +640,8 @@ private fun WorkshopApp() {
             HorizontalDivider(color = Color(0xFF45677D))
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     "Общая стоимость: ${totalCost}",
@@ -651,7 +650,6 @@ private fun WorkshopApp() {
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
-                Spacer(Modifier.height(4.dp))
                 Text(
                     "Останется: ${data.coins - totalCost}",
                     color = Color(0xFF17A5FF),
@@ -659,13 +657,15 @@ private fun WorkshopApp() {
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
-            }
-            if (reward.limit != null) {
-                Text(
-                    "Остаток лимита: $remainingLimit шт.",
-                    color = Color(0xFFB7D4E5),
-                    fontSize = 10.sp
-                )
+                if (reward.limit != null) {
+                    Text(
+                        "Остаток лимита: $remainingLimit шт.",
+                        color = Color(0xFFB7D4E5),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -914,7 +914,9 @@ private fun DeleteConfirmDialog(
                                 TextAlign.Center
                             },
                             fontFamily = PixelFont,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
                             lineHeight = 12.sp,
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis
@@ -1155,6 +1157,7 @@ private fun WorkshopActionDialog(
     itemNameFontSize: Int = 11,
     itemNameFontFamily: FontFamily = PixelFont,
     headerGap: Int = 12,
+    contentTopGap: Int = 10,
     singleLineTitle: Boolean = false,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -1217,7 +1220,7 @@ private fun WorkshopActionDialog(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(contentTopGap.dp))
 
                     Box(
                         modifier = Modifier
@@ -2257,7 +2260,7 @@ private fun taskMeta(t:TaskItem):String {
         )
     }
     val now=System.currentTimeMillis();val filtered=data.history.filter { h -> h.text.contains(search,true) && (kind=="Все операции" || (kind=="Начисления"&&h.kind=="earned") || (kind=="Покупки"&&h.kind=="spent") || (kind=="Использование"&&h.kind=="used")) && when(period){"За 7 дней"->now-h.date<7*86400000L;"За 30 дней"->now-h.date<30*86400000L;"За этот месяц"->Calendar.getInstance().run { timeInMillis=now;get(Calendar.MONTH)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.MONTH)&&get(Calendar.YEAR)==Calendar.getInstance().apply{timeInMillis=h.date}.get(Calendar.YEAR) };else->true} }.sortedByDescending{it.date}
-    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинта заработано",card,fg,Modifier.weight(1f),valueColor=Color(0xFF17A5FF));SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { SummaryTile("${data.tasks.count{it.done}}","Задач выполнено",card,fg,Modifier.weight(1f));SummaryTile("${data.history.filter{it.kind=="earned"}.sumOf{it.amount}}","Скинта заработано",card,fg,Modifier.weight(1f),valueColor=fg);SummaryTile("${data.history.count{it.kind=="spent"}}","Наград куплено",card,fg,Modifier.weight(1f)) }
     if(filtered.isEmpty()) EmptyState("Ничего не найдено","Измени поиск или параметры фильтра.",fg,card)
     else LazyColumn { filtered.groupBy{dayLabel(it.date)}.forEach { (day,entries) -> item { Text(day,fontWeight=FontWeight.Bold,color=if(fg==Color(0xFFF3EFFF)) Color(0xFFB9F5FF) else fg,modifier=Modifier.padding(vertical=8.dp)) };items(entries,key={it.id}) { h -> ItemCard(card) { Icon(when(h.kind){"spent"->Icons.Default.ArrowDownward;"used"->Icons.Default.Inventory2;else->Icons.Default.ArrowUpward},null,tint=if(h.kind=="spent")Color(0xFFFF8FBE) else Purple);Column(Modifier.weight(1f)){MarqueeTitle(h.text,color=fg,modifier=Modifier.fillMaxWidth(),fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("HH:mm",Locale("ru")).format(Date(h.date)),color=muted,fontSize=10.sp)};if (h.kind == "used") {
                 Text("Использовано", color = muted, fontWeight = FontWeight.Bold)
