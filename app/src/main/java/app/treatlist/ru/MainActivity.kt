@@ -521,7 +521,7 @@ private fun WorkshopApp() {
                         .fillMaxWidth()
                         .height(26.dp),
                     colors = SliderDefaults.colors(
-                        thumbColor = NeonCyan,
+                        thumbColor = Color(0xFF17A5FF),
                         activeTrackColor = NeonCyan,
                         inactiveTrackColor = Color(0xFF29465C),
                         activeTickColor = Color(0xFF071321),
@@ -960,7 +960,7 @@ private fun UseConfirmDialog(
                                 .fillMaxWidth()
                                 .height(26.dp),
                             colors = SliderDefaults.colors(
-                                thumbColor = NeonCyan,
+                                thumbColor = Color(0xFF17A5FF),
                                 activeTrackColor = NeonCyan,
                                 inactiveTrackColor = Color(0xFF29465C),
                                 activeTickColor = Color(0xFF071321),
