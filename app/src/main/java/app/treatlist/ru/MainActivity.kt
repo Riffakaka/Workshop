@@ -278,7 +278,7 @@ private fun PixelSlider(
         val centerY = size.height / 2f
         val active = NeonCyan
         val inactive = Color(0xFF29465C)
-        val thumb = Color(0xFF17A5FF)
+        val thumb = active
         val outline = Color(0xFF071321)
 
         // Квадратная дорожка.
@@ -307,7 +307,7 @@ private fun PixelSlider(
 
         // Прямоугольный бегунок с пиксельной окантовкой.
         drawRect(
-            outline,
+            thumb,
             Offset(thumbX - 8.dp.toPx(), centerY - thumbHalfHeight),
             Size(16.dp.toPx(), thumbHalfHeight * 2)
         )
@@ -315,11 +315,6 @@ private fun PixelSlider(
             thumb,
             Offset(thumbX - 6.dp.toPx(), centerY - 8.dp.toPx()),
             Size(12.dp.toPx(), 16.dp.toPx())
-        )
-        drawRect(
-            Color(0xFFB8E7FF),
-            Offset(thumbX - 1.5.dp.toPx(), centerY - 5.dp.toPx()),
-            Size(3.dp.toPx(), 10.dp.toPx())
         )
     }
 }
@@ -761,7 +756,9 @@ private fun WorkshopApp() {
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF45677D))
+            if (maxCount > 1) {
+                HorizontalDivider(color = Color(0xFF45677D))
+            }
 
             Text(
                 "Будет начислено: ${skintAmount(task.coins * qty)}",
@@ -904,7 +901,11 @@ private fun DeleteConfirmDialog(
                             text = message,
                             color = Color.White,
                             fontSize = 9.sp,
-                            textAlign = TextAlign.Center,
+                            textAlign = if (message.startsWith("Награда будет удалена")) {
+                                TextAlign.Justify
+                            } else {
+                                TextAlign.Center
+                            },
                             fontFamily = PixelFont,
                             modifier = Modifier.fillMaxWidth(),
                             lineHeight = 12.sp,
@@ -1190,7 +1191,7 @@ private fun WorkshopActionDialog(
                         softWrap = !singleLineTitle
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     Text(
                         text = itemName,
