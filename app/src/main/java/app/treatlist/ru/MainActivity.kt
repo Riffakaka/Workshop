@@ -308,13 +308,13 @@ private fun PixelSlider(
         // Прямоугольный бегунок с пиксельной окантовкой.
         drawRect(
             thumb,
-            Offset(thumbX - 8.dp.toPx(), centerY - thumbHalfHeight),
-            Size(16.dp.toPx(), thumbHalfHeight * 2)
+            Offset(thumbX - 6.dp.toPx(), centerY - thumbHalfHeight),
+            Size(12.dp.toPx(), thumbHalfHeight * 2)
         )
         drawRect(
             thumb,
-            Offset(thumbX - 6.dp.toPx(), centerY - 8.dp.toPx()),
-            Size(12.dp.toPx(), 16.dp.toPx())
+            Offset(thumbX - 4.dp.toPx(), centerY - 8.dp.toPx()),
+            Size(8.dp.toPx(), 16.dp.toPx())
         )
     }
 }
@@ -639,7 +639,9 @@ private fun WorkshopApp() {
             HorizontalDivider(color = Color(0xFF45677D))
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
@@ -691,7 +693,11 @@ private fun WorkshopApp() {
             itemName = task.title,
             confirmText = "Подтвердить",
             centerContent = true,
-            titleFontSize = 11,
+            titleFontSize = 25,
+            titleFontFamily = HandjetFont,
+            itemNameFontSize = 25,
+            itemNameFontFamily = HandjetFont,
+            headerGap = 16,
             singleLineTitle = true,
             onCancel = { completing = null },
             onConfirm = {
@@ -869,6 +875,7 @@ private fun DeleteConfirmDialog(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
+                        modifier = Modifier.offset(y = 3.dp),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1014,6 +1021,7 @@ private fun UseConfirmDialog(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = PixelFont,
+                        modifier = Modifier.offset(y = 3.dp),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1143,6 +1151,10 @@ private fun WorkshopActionDialog(
     confirmEnabled: Boolean = true,
     centerContent: Boolean = false,
     titleFontSize: Int = 14,
+    titleFontFamily: FontFamily = PixelFont,
+    itemNameFontSize: Int = 11,
+    itemNameFontFamily: FontFamily = PixelFont,
+    headerGap: Int = 12,
     singleLineTitle: Boolean = false,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -1186,20 +1198,21 @@ private fun WorkshopActionDialog(
                         fontSize = titleFontSize.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        fontFamily = PixelFont,
+                        fontFamily = titleFontFamily,
+                        modifier = Modifier.offset(y = 3.dp),
                         maxLines = if (singleLineTitle) 1 else Int.MAX_VALUE,
                         softWrap = !singleLineTitle
                     )
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(headerGap.dp))
 
                     Text(
                         text = itemName,
                         color = Color(0xFFA6F5FF),
-                        fontSize = 11.sp,
+                        fontSize = itemNameFontSize.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        fontFamily = PixelFont,
+                        fontFamily = itemNameFontFamily,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
