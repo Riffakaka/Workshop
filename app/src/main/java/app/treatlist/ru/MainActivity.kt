@@ -553,14 +553,14 @@ private fun WorkshopApp() {
                 Text(
                     "Общая стоимость: ${skintAmount(totalCost)}",
                     color = Color.White,
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 Text(
                     "Останется: ${skintAmount(data.coins - totalCost)}",
                     color = Color(0xFF17A5FF),
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
