@@ -452,6 +452,7 @@ private fun WorkshopApp() {
             itemName = reward.title,
             confirmText = "Обменять",
             confirmEnabled = maxQty > 0,
+            centerContent = true,
             onCancel = { buyingReward = null },
             onConfirm = {
                 val currentAffordable =
@@ -1034,6 +1035,7 @@ private fun WorkshopActionDialog(
     itemName: String,
     confirmText: String,
     confirmEnabled: Boolean = true,
+    centerContent: Boolean = false,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
@@ -1094,20 +1096,26 @@ private fun WorkshopActionDialog(
 
                     Spacer(Modifier.height(10.dp))
 
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = {
-                            CompositionLocalProvider(
-                                LocalTextStyle provides TextStyle(fontFamily = PixelFont, fontSize = 11.sp)
-                            ) {
-                                content()
+                            .fillMaxWidth(),
+                        contentAlignment = if (centerContent) Alignment.Center else Alignment.TopCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = {
+                                CompositionLocalProvider(
+                                    LocalTextStyle provides TextStyle(fontFamily = PixelFont, fontSize = 11.sp)
+                                ) {
+                                    content()
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
 
                     Spacer(Modifier.height(10.dp))
 
