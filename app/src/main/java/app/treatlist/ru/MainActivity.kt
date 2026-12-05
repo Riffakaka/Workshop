@@ -557,6 +557,7 @@ private fun WorkshopApp() {
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Останется: ${skintAmount(data.coins - totalCost)}",
                     color = Color(0xFF17A5FF),
@@ -597,6 +598,7 @@ private fun WorkshopApp() {
             title = "Подтвердить выполнение",
             itemName = task.title,
             confirmText = "Подтвердить",
+            centerContent = true,
             onCancel = { completing = null },
             onConfirm = {
                 val actualQty = completionQty.coerceIn(1, remaining)
@@ -632,13 +634,14 @@ private fun WorkshopApp() {
                 Text(
                     "Уже выполнено: ${task.completedCount} из $maxCount",
                     color = Color(0xFFB7D4E5),
-                    fontSize = 9.sp,
+                    fontSize = 25.sp,
+                    fontFamily = HandjetFont,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "$qty из $remaining сейчас",
+                    "$qty из $remaining",
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
                     color = NeonCyan,
@@ -654,9 +657,9 @@ private fun WorkshopApp() {
                         steps = (remaining - 2).coerceAtLeast(0),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(42.dp),
+                            .height(26.dp),
                         colors = SliderDefaults.colors(
-                            thumbColor = NeonCyan,
+                            thumbColor = Color(0xFF17A5FF),
                             activeTrackColor = NeonCyan,
                             inactiveTrackColor = Color(0xFF29465C),
                             activeTickColor = Color(0xFF071321),
@@ -669,13 +672,16 @@ private fun WorkshopApp() {
             HorizontalDivider(color = Color(0xFF45677D))
 
             Text(
-                "Будет начислено: ${skintAmount(task.coins * qty)}",
+                "Будет начислено:\n${skintAmount(task.coins * qty)}",
                 color = Color(0xFF17A5FF),
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.fillMaxWidth()
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = (-6).dp)
             )
         }
     }
@@ -795,6 +801,7 @@ private fun DeleteConfirmDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .padding(horizontal = 8.dp)
                             .offset(y = (-8).dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1860,7 +1867,8 @@ private fun MarqueeTitle(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
-    fontWeight: FontWeight = FontWeight.Bold
+    fontWeight: FontWeight = FontWeight.Bold,
+    fontSize: androidx.compose.ui.unit.TextUnit? = null
 ) {
     val scroll = rememberScrollState()
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -1909,6 +1917,7 @@ private fun MarqueeTitle(
             modifier = Modifier.horizontalScroll(scroll),
             color = color,
             fontWeight = fontWeight,
+            fontSize = fontSize ?: LocalTextStyle.current.fontSize,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip
@@ -2025,7 +2034,13 @@ private fun TaskScreen(
                             color = if (fg == Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text(taskMeta(t), fontSize = 10.sp, color = muted)
+                        MarqueeTitle(
+                            taskMeta(t),
+                            color = muted,
+                            modifier = Modifier.fillMaxWidth(),
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 10.sp
+                        )
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2067,7 +2082,7 @@ private fun TaskScreen(
                 ) {
                     MarqueeTitle(
                         t.title,
-                        color = muted,
+                        color = if (fg == Color(0xFFF3EFFF)) Purple else Color(0xFF24143C),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
