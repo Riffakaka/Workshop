@@ -1,5 +1,11 @@
 package app.treatlist.ru
 
+import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -219,6 +225,102 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(9,5,28)
         window.decorView.systemUiVisibility = 0
         setContent { WorkshopApp() }
+    }
+}
+
+
+@Composable
+private fun PixelSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val halfWidth = with(density) { 8.dp.toPx() }
+    val trackHalf = with(density) { 3.dp.toPx() }
+    val thumbHalfHeight = with(density) { 10.dp.toPx() }
+
+    fun updateAt(x: Float, width: Float) {
+        val left = halfWidth
+        val right = (width - halfWidth).coerceAtLeast(left + 1f)
+        val fraction = ((x - left) / (right - left)).coerceIn(0f, 1f)
+        val intervals = (steps + 1).coerceAtLeast(1)
+        val stepSize = (valueRange.endInclusive - valueRange.start) / intervals
+        val raw = valueRange.start + fraction * (valueRange.endInclusive - valueRange.start)
+        val snapped = valueRange.start +
+            (((raw - valueRange.start) / stepSize).roundToInt() * stepSize)
+        onValueChange(snapped.coerceIn(valueRange.start, valueRange.endInclusive))
+    }
+
+    Canvas(
+        modifier = modifier
+            .pointerInput(valueRange, steps) {
+                detectTapGestures { updateAt(it.x, size.width.toFloat()) }
+            }
+            .pointerInput(valueRange, steps) {
+                detectDragGestures(
+                    onDragStart = { updateAt(it.x, size.width.toFloat()) },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        updateAt(change.position.x, size.width.toFloat())
+                    }
+                )
+            }
+    ) {
+        val left = halfWidth
+        val right = (size.width - halfWidth).coerceAtLeast(left)
+        val fraction = ((value - valueRange.start) /
+            (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f))
+            .coerceIn(0f, 1f)
+        val thumbX = left + (right - left) * fraction
+        val centerY = size.height / 2f
+        val active = NeonCyan
+        val inactive = Color(0xFF29465C)
+        val thumb = Color(0xFF17A5FF)
+        val outline = Color(0xFF071321)
+
+        // Квадратная дорожка.
+        drawRect(
+            inactive,
+            Offset(left, centerY - trackHalf),
+            Size(right - left, trackHalf * 2)
+        )
+        drawRect(
+            active,
+            Offset(left, centerY - trackHalf),
+            Size((thumbX - left).coerceAtLeast(0f), trackHalf * 2)
+        )
+
+        // Пиксельные деления.
+        if (steps > 0) {
+            for (i in 1..steps) {
+                val x = left + (right - left) * i / (steps + 1)
+                drawRect(
+                    outline,
+                    Offset(x - 1.dp.toPx(), centerY - 2.dp.toPx()),
+                    Size(2.dp.toPx(), 4.dp.toPx())
+                )
+            }
+        }
+
+        // Прямоугольный бегунок с пиксельной окантовкой.
+        drawRect(
+            outline,
+            Offset(thumbX - 8.dp.toPx(), centerY - thumbHalfHeight),
+            Size(16.dp.toPx(), thumbHalfHeight * 2)
+        )
+        drawRect(
+            thumb,
+            Offset(thumbX - 6.dp.toPx(), centerY - 8.dp.toPx()),
+            Size(12.dp.toPx(), 16.dp.toPx())
+        )
+        drawRect(
+            Color(0xFFB8E7FF),
+            Offset(thumbX - 1.5.dp.toPx(), centerY - 5.dp.toPx()),
+            Size(3.dp.toPx(), 10.dp.toPx())
+        )
     }
 }
 
@@ -452,6 +554,8 @@ private fun WorkshopApp() {
             confirmText = "Обменять",
             confirmEnabled = maxQty > 0,
             centerContent = true,
+            titleFontSize = 11,
+            singleLineTitle = true,
             onCancel = { buyingReward = null },
             onConfirm = {
                 val currentAffordable =
@@ -497,7 +601,7 @@ private fun WorkshopApp() {
             }
         ) {
             Text(
-                "Цена за штуку: ${skintAmount(reward.price)}",
+                "Цена за штуку: ${reward.price}",
                 color = Color.White,
                 fontSize = 11.sp
             )
@@ -510,7 +614,7 @@ private fun WorkshopApp() {
                     color = NeonCyan,
                     fontFamily = PixelFont
                 )
-                Slider(
+                PixelSlider(
                     value = qty.toFloat(),
                     onValueChange = {
                         purchaseQty = it.toInt().coerceIn(1, maxQty)
@@ -519,14 +623,7 @@ private fun WorkshopApp() {
                     steps = (maxQty - 2).coerceAtLeast(0),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(26.dp),
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color(0xFF17A5FF),
-                        activeTrackColor = NeonCyan,
-                        inactiveTrackColor = Color(0xFF29465C),
-                        activeTickColor = Color(0xFF071321),
-                        inactiveTickColor = Color(0xFF7895A8)
-                    )
+                        .height(26.dp)
                 )
                 Row(
                     Modifier.fillMaxWidth(),
@@ -551,7 +648,7 @@ private fun WorkshopApp() {
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    "Общая стоимость: ${skintAmount(totalCost)}",
+                    "Общая стоимость: ${totalCost}",
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -559,7 +656,7 @@ private fun WorkshopApp() {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Останется: ${skintAmount(data.coins - totalCost)}",
+                    "Останется: ${data.coins - totalCost}",
                     color = Color(0xFF17A5FF),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -599,6 +696,8 @@ private fun WorkshopApp() {
             itemName = task.title,
             confirmText = "Подтвердить",
             centerContent = true,
+            titleFontSize = 11,
+            singleLineTitle = true,
             onCancel = { completing = null },
             onConfirm = {
                 val actualQty = completionQty.coerceIn(1, remaining)
@@ -648,7 +747,7 @@ private fun WorkshopApp() {
                     fontFamily = HandjetFont
                 )
                 if (remaining > 1) {
-                    Slider(
+                    PixelSlider(
                         value = qty.toFloat(),
                         onValueChange = {
                             completionQty = it.toInt().coerceIn(1, remaining)
@@ -657,14 +756,7 @@ private fun WorkshopApp() {
                         steps = (remaining - 2).coerceAtLeast(0),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(26.dp),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFF17A5FF),
-                            activeTrackColor = NeonCyan,
-                            inactiveTrackColor = Color(0xFF29465C),
-                            activeTickColor = Color(0xFF071321),
-                            inactiveTickColor = Color(0xFF7895A8)
-                        )
+                            .height(26.dp)
                     )
                 }
             }
@@ -672,16 +764,17 @@ private fun WorkshopApp() {
             HorizontalDivider(color = Color(0xFF45677D))
 
             Text(
-                "Будет начислено:\n${skintAmount(task.coins * qty)}",
+                "Будет начислено: ${skintAmount(task.coins * qty)}",
                 color = Color(0xFF17A5FF),
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                lineHeight = 17.sp,
+                fontSize = 25.sp,
+                fontFamily = HandjetFont,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .offset(y = (-6).dp)
+                    .offset(y = (-2).dp)
             )
         }
     }
@@ -775,10 +868,12 @@ private fun DeleteConfirmDialog(
                     Text(
                         text = title,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        fontFamily = PixelFont
+                        fontFamily = PixelFont,
+                        maxLines = 1,
+                        softWrap = false
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -914,10 +1009,12 @@ private fun UseConfirmDialog(
                     Text(
                         text = "Использовать награду",
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        fontFamily = PixelFont
+                        fontFamily = PixelFont,
+                        maxLines = 1,
+                        softWrap = false
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -963,7 +1060,7 @@ private fun UseConfirmDialog(
                             )
 
                             if (maxQuantity > 1) {
-                                Slider(
+                                PixelSlider(
                                     value = quantity.toFloat(),
                                     onValueChange = {
                                         onQuantityChange(
@@ -974,14 +1071,7 @@ private fun UseConfirmDialog(
                                     steps = (maxQuantity - 2).coerceAtLeast(0),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(26.dp),
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = Color(0xFF17A5FF),
-                                        activeTrackColor = NeonCyan,
-                                        inactiveTrackColor = Color(0xFF29465C),
-                                        activeTickColor = Color(0xFF071321),
-                                        inactiveTickColor = Color(0xFF7895A8)
-                                    )
+                                        .height(26.dp)
                                 )
                             }
                         }
@@ -1051,6 +1141,8 @@ private fun WorkshopActionDialog(
     confirmText: String,
     confirmEnabled: Boolean = true,
     centerContent: Boolean = false,
+    titleFontSize: Int = 14,
+    singleLineTitle: Boolean = false,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
@@ -1090,10 +1182,12 @@ private fun WorkshopActionDialog(
                     Text(
                         text = title,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = titleFontSize.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        fontFamily = PixelFont
+                        fontFamily = PixelFont,
+                        maxLines = if (singleLineTitle) 1 else Int.MAX_VALUE,
+                        softWrap = !singleLineTitle
                     )
 
                     Spacer(Modifier.height(8.dp))
