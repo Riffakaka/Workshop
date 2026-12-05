@@ -594,7 +594,7 @@ private fun WorkshopApp() {
         val qty = completionQty.coerceIn(1, remaining)
 
         WorkshopActionDialog(
-            title = "Подтвердить выполнение?",
+            title = "Подтвердить выполнение",
             itemName = task.title,
             confirmText = "Подтвердить",
             onCancel = { completing = null },
@@ -632,7 +632,10 @@ private fun WorkshopApp() {
                 Text(
                     "Уже выполнено: ${task.completedCount} из $maxCount",
                     color = Color(0xFFB7D4E5),
-                    fontSize = 13.sp
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Text(
                     "$qty из $remaining сейчас",
@@ -669,7 +672,10 @@ private fun WorkshopApp() {
                 "Будет начислено: ${skintAmount(task.coins * qty)}",
                 color = Color(0xFF17A5FF),
                 fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
+                fontSize = 9.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
