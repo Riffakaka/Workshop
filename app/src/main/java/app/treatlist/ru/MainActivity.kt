@@ -389,7 +389,6 @@ private fun WorkshopApp() {
                                         contentScale = ContentScale.FillBounds
                                     )
                                     Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
-                                        Box(Modifier.width(30.dp).height(2.dp).background(if(selected) NeonCyan else NeonViolet.copy(alpha=.65f)))
                                         Spacer(Modifier.height(5.dp))
                                         Icon(icon,null,tint=if(selected) NeonCyan else Color(0xFF9AB4C8),modifier=Modifier.size(24.dp))
                                         Spacer(Modifier.height(4.dp))
