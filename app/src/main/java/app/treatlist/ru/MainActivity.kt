@@ -698,6 +698,7 @@ private fun WorkshopApp() {
             itemNameFontSize = 25,
             itemNameFontFamily = HandjetFont,
             headerGap = 16,
+            contentOffsetY = -4,
             contentTopGap = 6,
             singleLineTitle = true,
             onCancel = { completing = null },
@@ -1158,6 +1159,7 @@ private fun WorkshopActionDialog(
     itemNameFontSize: Int = 11,
     itemNameFontFamily: FontFamily = PixelFont,
     headerGap: Int = 12,
+    contentOffsetY: Int = 0,
     contentTopGap: Int = 10,
     singleLineTitle: Boolean = false,
     onCancel: () -> Unit,
@@ -1203,7 +1205,7 @@ private fun WorkshopActionDialog(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = titleFontFamily,
-                        modifier = Modifier.offset(y = 3.dp),
+                        modifier = Modifier.offset(y = (3 + contentOffsetY).dp),
                         maxLines = if (singleLineTitle) 1 else Int.MAX_VALUE,
                         softWrap = !singleLineTitle
                     )
@@ -1218,7 +1220,8 @@ private fun WorkshopActionDialog(
                         textAlign = TextAlign.Center,
                         fontFamily = itemNameFontFamily,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.offset(y = contentOffsetY.dp)
                     )
 
                     Spacer(Modifier.height(contentTopGap.dp))
@@ -1226,7 +1229,8 @@ private fun WorkshopActionDialog(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .offset(y = contentOffsetY.dp),
                         contentAlignment = if (centerContent) Alignment.Center else Alignment.TopCenter
                     ) {
                         Column(
