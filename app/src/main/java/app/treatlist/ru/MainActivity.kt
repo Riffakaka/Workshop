@@ -698,7 +698,7 @@ private fun WorkshopApp() {
             itemNameFontSize = 25,
             itemNameFontFamily = HandjetFont,
             headerGap = 16,
-            contentOffsetY = -4,
+            contentOffsetY = -8,
             contentTopGap = 6,
             singleLineTitle = true,
             onCancel = { completing = null },
