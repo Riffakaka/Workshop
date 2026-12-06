@@ -1205,7 +1205,7 @@ private fun WorkshopActionDialog(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         fontFamily = titleFontFamily,
-                        modifier = Modifier.offset(y = (3 + contentOffsetY).dp),
+                        modifier = Modifier.offset(y = (7 + contentOffsetY).dp),
                         maxLines = if (singleLineTitle) 1 else Int.MAX_VALUE,
                         softWrap = !singleLineTitle
                     )
