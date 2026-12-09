@@ -1,5 +1,3 @@
-
-
 name: Build Android APK
 
 on:
@@ -40,12 +38,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build both APK variants
+        run: gradle --no-daemon assembleStableDebug assembleDevDebug
 
-      - name: Upload APK
+      - name: Upload stable APK
         uses: actions/upload-artifact@v4
         with:
-          name: masterskaya-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: masterskaya-stable-apk
+          path: app/build/outputs/apk/stable/debug/app-stable-debug.apk
+          if-no-files-found: error
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: masterskaya-test-apk
+          path: app/build/outputs/apk/dev/debug/app-dev-debug.apk
           if-no-files-found: error

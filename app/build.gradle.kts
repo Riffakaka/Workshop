@@ -14,6 +14,21 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    flavorDimensions += "edition"
+
+    productFlavors {
+        create("stable") {
+            dimension = "edition"
+            resValue("string", "app_name", "Мастерская")
+        }
+        create("dev") {
+            dimension = "edition"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "Мастерская Тест")
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

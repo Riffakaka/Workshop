@@ -468,7 +468,8 @@ private fun WorkshopApp() {
                         "Задачи" to Icons.Default.Checklist,
                         "Магазин" to Icons.Default.CardGiftcard,
                         "Инвентарь" to Icons.Default.Backpack,
-                        "История" to Icons.Default.History
+                        "История" to Icons.Default.History,
+                        "Контроль" to Icons.Default.Apps
                     ).chunked(2).forEach { rowItems ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             rowItems.forEach { (label, icon) ->
@@ -507,6 +508,7 @@ private fun WorkshopApp() {
                     "Задачи" -> TaskScreen(data,taskClock,fg,muted,card,{ editing=null;taskDialog=true },{ completing=it;completionQty=1 },{ deleting=it },{ editing=it;taskDialog=true })
                     "Магазин" -> ShopScreen(data,fg,muted,card,{editingReward=null;rewardDialog=true},{ r -> buyingReward=r },{ r -> removingReward=r },{ r -> editingReward=r;rewardDialog=true })
                     "Инвентарь" -> InventoryScreen(data,fg,muted,card,{ stack -> using=stack;useQty=1 })
+                    "Контроль" -> AppControlScreen()
                     else -> HistoryScreen(data,fg,muted,card,search,{search=it},kind,{kind=it},period,{period=it})
                 }
                 Spacer(Modifier.height(18.dp))
