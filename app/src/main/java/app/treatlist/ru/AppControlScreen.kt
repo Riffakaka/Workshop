@@ -2,6 +2,9 @@ package app.treatlist.ru
 
 import android.content.Context
 import android.content.Intent
+import android.content.ComponentName
+import android.provider.Settings
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,6 +46,19 @@ private fun getLaunchableApps(context: Context): List<ControlAppEntry> {
         .sortedBy { it.label.lowercase(Locale.getDefault()) }
 }
 
+
+private fun isControlServiceEnabled(context: Context): Boolean {
+    val expected = ComponentName(context, AppControlAccessibilityService::class.java)
+    val enabledServices = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+    ).orEmpty()
+
+    return enabledServices.split(':').any { entry ->
+        ComponentName.unflattenFromString(entry) == expected
+    }
+}
+
 @Composable
 fun AppControlScreen() {
     val context = LocalContext.current
@@ -60,6 +76,16 @@ fun AppControlScreen() {
         )
     }
     var search by remember { mutableStateOf("") }
+    var serviceEnabled by remember { mutableStateOf(isControlServiceEnabled(context)) }
+    var foregroundPackage by remember { mutableStateOf("") }
+
+    LaunchedEffect(context) {
+        while (true) {
+            serviceEnabled = isControlServiceEnabled(context)
+            foregroundPackage = prefs.getString("foreground_package", "").orEmpty()
+            delay(1000)
+        }
+    }
 
     val filteredApps = installedApps.filter {
         it.label.contains(search.trim(), ignoreCase = true) ||
@@ -82,6 +108,38 @@ fun AppControlScreen() {
             color = Color(0xFF9AB4C8),
             fontSize = 13.sp
         )
+
+        Text(
+            "Состояние службы: " + if (serviceEnabled) "включена" else "выключена",
+            color = if (serviceEnabled) Color(0xFF70F6FF) else Color(0xFFFFB36B),
+            fontWeight = FontWeight.Bold
+        )
+
+        Button(
+            onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (serviceEnabled) "Открыть настройки специальных возможностей"
+                else "Включить контроль в настройках Android"
+            )
+        }
+
+        if (serviceEnabled) {
+            Text(
+                if (foregroundPackage.isBlank())
+                    "Служба активна. Выбранное приложение пока не обнаружено."
+                else
+                    "Обнаружено выбранное приложение: $foregroundPackage",
+                color = Color(0xFF9AB4C8),
+                fontSize = 12.sp
+            )
+        }
 
         Text(
             "Выбрано: ${selectedPackages.size}",
