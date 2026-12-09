@@ -442,6 +442,14 @@ private fun WorkshopApp() {
                             overflow=TextOverflow.Clip
                         )
                     }
+                    IconButton(onClick = { tab = "Контроль" }) {
+                        Icon(
+                            Icons.Default.Apps,
+                            contentDescription = "Контроль приложений",
+                            tint = if (tab == "Контроль") NeonCyan else Color(0xFF9AB4C8),
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
                     Row(
                         Modifier.padding(horizontal=11.dp,vertical=9.dp),
                         verticalAlignment=Alignment.CenterVertically
@@ -469,7 +477,6 @@ private fun WorkshopApp() {
                         "Магазин" to Icons.Default.CardGiftcard,
                         "Инвентарь" to Icons.Default.Backpack,
                         "История" to Icons.Default.History,
-                        "Контроль" to Icons.Default.Apps
                     ).chunked(2).forEach { rowItems ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             rowItems.forEach { (label, icon) ->
