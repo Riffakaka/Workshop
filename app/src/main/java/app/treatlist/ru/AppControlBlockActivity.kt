@@ -137,6 +137,7 @@ class AppControlBlockActivity : ComponentActivity() {
         getSharedPreferences("workshop_app_control", MODE_PRIVATE)
             .edit()
             .putBoolean("blocker_launch_pending", false)
+            .remove("blocker_launch_pending_at")
             .apply()
     }
 
