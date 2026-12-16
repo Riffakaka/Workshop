@@ -93,7 +93,7 @@ private data class TaskItem(
     val completedCount: Int = 0, val reminder: Boolean = false, val reminderTime: String = "09:00",
     val cycleStartedAt: Long? = null, val lastCompletedAt: Long? = null
 ) { val done get() = completedCount >= if (repeat == "Никогда") 1 else max(1, timesPerDay) }
-private data class RewardItem(val id: String = UUID.randomUUID().toString(), val title: String, val price: Int, val limit: Int? = null, val bought: Int = 0, val useEnabled: Boolean = true)
+private data class RewardItem(val id: String = UUID.randomUUID().toString(), val title: String, val price: Int, val limit: Int? = null, val bought: Int = 0, val useEnabled: Boolean = true, val accessMinutes: Int? = null, val accessPackages: Set<String> = emptySet())
 private data class OwnedItem(val id: String = UUID.randomUUID().toString(), val rewardId: String, val title: String, val boughtAt: Long, val usedAt: Long? = null, val useEnabled: Boolean = true)
 private data class HistoryItem(val id: String = UUID.randomUUID().toString(), val text: String, val amount: Int, val date: Long, val kind: String)
 private data class AppData(val coins: Int = 0, val tasks: List<TaskItem> = emptyList(), val rewards: List<RewardItem> = emptyList(), val owned: List<OwnedItem> = emptyList(), val history: List<HistoryItem> = emptyList())
@@ -105,7 +105,7 @@ private fun saveData(context: Context, d: AppData) {
         put("repeat",t.repeat); put("interval",t.intervalDays); put("times",t.timesPerDay); put("count",t.completedCount)
         put("reminder",t.reminder); put("reminderTime",t.reminderTime); put("cycle",t.cycleStartedAt ?: JSONObject.NULL); put("last",t.lastCompletedAt ?: JSONObject.NULL)
     }) } })
-    root.put("rewards", JSONArray().apply { d.rewards.forEach { r -> put(JSONObject().put("id",r.id).put("title",r.title).put("price",r.price).put("limit",r.limit ?: JSONObject.NULL).put("bought",r.bought).put("use",r.useEnabled)) } })
+    root.put("rewards", JSONArray().apply { d.rewards.forEach { r -> put(JSONObject().put("id",r.id).put("title",r.title).put("price",r.price).put("limit",r.limit ?: JSONObject.NULL).put("bought",r.bought).put("use",r.useEnabled).put("accessMinutes",r.accessMinutes ?: JSONObject.NULL).put("accessPackages",JSONArray(r.accessPackages))) } })
     root.put("owned", JSONArray().apply { d.owned.forEach { o -> put(JSONObject().put("id",o.id).put("rewardId",o.rewardId).put("title",o.title).put("bought",o.boughtAt).put("used",o.usedAt ?: JSONObject.NULL).put("use",o.useEnabled)) } })
     root.put("history", JSONArray().apply { d.history.forEach { h -> put(JSONObject().put("id",h.id).put("text",h.text).put("amount",h.amount).put("date",h.date).put("kind",h.kind)) } })
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(DATA_KEY, root.toString()).apply()
@@ -122,7 +122,7 @@ private fun loadData(context: Context): AppData = runCatching {
         id=o.optString("id",UUID.randomUUID().toString()), title=o.optString("title"), coins=o.optInt("coins"), whenLabel=o.optString("when","В любое время"), date=nullableString(o,"date"),
         repeat=o.optString("repeat","Никогда"), intervalDays=o.optInt("interval",2), timesPerDay=o.optInt("times",1), completedCount=o.optInt("count"),
         reminder=o.optBoolean("reminder"), reminderTime=o.optString("reminderTime","09:00"), cycleStartedAt=nullableLong(o,"cycle"), lastCompletedAt=nullableLong(o,"last")
-    ) } }, (0 until rewards.length()).map { i -> rewards.getJSONObject(i).let { o -> RewardItem(o.optString("id"),o.optString("title"),o.optInt("price"),if(o.isNull("limit")) null else o.optInt("limit"),o.optInt("bought"),o.optBoolean("use",true)) } },
+    ) } }, (0 until rewards.length()).map { i -> rewards.getJSONObject(i).let { o -> RewardItem(id=o.optString("id"),title=o.optString("title"),price=o.optInt("price"),limit=if(o.isNull("limit")) null else o.optInt("limit"),bought=o.optInt("bought"),useEnabled=o.optBoolean("use",true),accessMinutes=if(o.isNull("accessMinutes")) null else o.optInt("accessMinutes"),accessPackages=(o.optJSONArray("accessPackages") ?: JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }) } },
         (0 until owned.length()).map { i -> owned.getJSONObject(i).let { o -> OwnedItem(o.optString("id"),o.optString("rewardId"),o.optString("title"),o.optLong("bought"),nullableLong(o,"used"),o.optBoolean("use",true)) } },
         (0 until history.length()).map { i -> history.getJSONObject(i).let { o -> HistoryItem(o.optString("id"),o.optString("text"),o.optInt("amount"),o.optLong("date"),o.optString("kind")) } })
 }.getOrDefault(AppData())
@@ -532,15 +532,60 @@ private fun WorkshopApp() {
             if (!alarms.canScheduleExactAlarms()) runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     })
-    if (rewardDialog) RewardEditor(editingReward, { title,price,limit,use ->
-        val changed = editingReward?.let { old -> old.copy(title=title,price=price,limit=limit,useEnabled=use) }
-            ?: RewardItem(title=title,price=price,limit=limit,useEnabled=use)
-        val rewards = if (editingReward == null) listOf(changed,*data.rewards.toTypedArray())
-            else data.rewards.map { if (it.id == changed.id) changed else it }
-        update(data.copy(rewards=rewards))
-        rewardDialog=false
-        editingReward=null
-    },{rewardDialog=false;editingReward=null})
+    if (rewardDialog) {
+        val controlledPackages = context.getSharedPreferences(
+            "workshop_app_control", Context.MODE_PRIVATE
+        ).getStringSet("selected_packages", emptySet()).orEmpty()
+
+        val occupiedAccessPackages = data.rewards
+            .filter { it.id != editingReward?.id && it.accessMinutes != null }
+            .flatMap { it.accessPackages }
+            .toSet()
+
+        val availableAccessApps = getLaunchableApps(context).filter {
+            it.packageName in controlledPackages &&
+                it.packageName !in occupiedAccessPackages
+        }
+
+        RewardEditor(
+            existing = editingReward,
+            availableApps = availableAccessApps,
+            onSave = { title, price, limit, use, accessMinutes, accessPackages ->
+                val changed = editingReward?.let { old ->
+                    val accessLocked = old.accessMinutes != null && old.bought > 0
+                    old.copy(
+                        title = title,
+                        price = price,
+                        limit = limit,
+                        useEnabled = if (accessLocked || accessMinutes != null) false else use,
+                        accessMinutes = if (accessLocked) accessMinutes ?: old.accessMinutes else accessMinutes,
+                        accessPackages = if (accessLocked) old.accessPackages else accessPackages
+                    )
+                } ?: RewardItem(
+                    title = title,
+                    price = price,
+                    limit = limit,
+                    useEnabled = if (accessMinutes != null) false else use,
+                    accessMinutes = accessMinutes,
+                    accessPackages = accessPackages
+                )
+
+                val rewards = if (editingReward == null) {
+                    listOf(changed, *data.rewards.toTypedArray())
+                } else {
+                    data.rewards.map { if (it.id == changed.id) changed else it }
+                }
+
+                update(data.copy(rewards = rewards))
+                rewardDialog = false
+                editingReward = null
+            },
+            onCancel = {
+                rewardDialog = false
+                editingReward = null
+            }
+        )
+    }
     buyingReward?.let { reward ->
         var purchaseQty by remember(reward.id) { mutableStateOf(1) }
         val affordable = if (reward.price > 0) data.coins / reward.price else 0
@@ -574,6 +619,14 @@ private fun WorkshopApp() {
                     val now = System.currentTimeMillis()
                     val cost = reward.price * actualQty
 
+                    if (reward.accessMinutes != null) {
+                        AppAccessStore.addTime(
+                            context,
+                            reward.accessPackages,
+                            reward.accessMinutes * actualQty
+                        )
+                    }
+
                     update(data.copy(
                         coins = data.coins - cost,
                         rewards = data.rewards.map {
@@ -581,14 +634,18 @@ private fun WorkshopApp() {
                                 it.copy(bought = it.bought + actualQty)
                             } else it
                         },
-                        owned = List(actualQty) {
-                            OwnedItem(
-                                rewardId = reward.id,
-                                title = reward.title,
-                                boughtAt = now,
-                                useEnabled = reward.useEnabled
-                            )
-                        } + data.owned,
+                        owned = if (reward.accessMinutes == null) {
+                            List(actualQty) {
+                                OwnedItem(
+                                    rewardId = reward.id,
+                                    title = reward.title,
+                                    boughtAt = now,
+                                    useEnabled = reward.useEnabled
+                                )
+                            } + data.owned
+                        } else {
+                            data.owned
+                        },
                         history = listOf(
                             HistoryItem(
                                 text = if (actualQty > 1) {
@@ -3357,7 +3414,8 @@ private fun TaskEditor(
 @Composable
 private fun RewardEditor(
     existing: RewardItem?,
-    onSave: (String, Int, Int?, Boolean) -> Unit,
+    availableApps: List<ControlAppEntry>,
+    onSave: (String, Int, Int?, Boolean, Int?, Set<String>) -> Unit,
     onCancel: () -> Unit
 ) {
     var title by remember(existing?.id) {
@@ -3375,23 +3433,45 @@ private fun RewardEditor(
     var use by remember(existing?.id) {
         mutableStateOf(existing?.useEnabled ?: true)
     }
+    var accessEnabled by remember(existing?.id) {
+        mutableStateOf(existing?.accessMinutes != null)
+    }
+    var accessMinutes by remember(existing?.id) {
+        mutableStateOf((existing?.accessMinutes ?: 30).toString())
+    }
+    var selectedPackages by remember(existing?.id) {
+        mutableStateOf(existing?.accessPackages ?: emptySet())
+    }
+    val accessPackagesLocked = existing?.let {
+        it.accessMinutes != null && it.bought > 0
+    } ?: false
+
+    val validMinutes = accessMinutes.toIntOrNull()?.takeIf { it > 0 }
+    val canSave = title.isNotBlank() &&
+        (!accessEnabled || (validMinutes != null && selectedPackages.isNotEmpty()))
 
     EditorWindowFrame(
         title = if (existing == null) "НОВАЯ НАГРАДА" else "РЕДАКТИРОВАНИЕ НАГРАДЫ",
         onDismiss = onCancel,
-        saveEnabled = title.isNotBlank(),
+        saveEnabled = canSave,
         saveText = if (existing == null) "Добавить" else "Сохранить",
         onSave = {
             onSave(
                 title.trim(),
                 price.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                 if (limited) limit.toIntOrNull()?.coerceAtLeast(1) ?: 1 else null,
-                use
+                use,
+                if (accessEnabled) validMinutes else null,
+                if (accessEnabled) selectedPackages else emptySet()
             )
         }
     ) {
         Spacer(Modifier.height(6.dp))
-        Text("Что тебе хочется получить?", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
+        Text(
+            "Что тебе хочется получить?",
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFE4F2FF)
+        )
         OutlinedTextField(
             title,
             { title = it },
@@ -3414,7 +3494,11 @@ private fun RewardEditor(
         )
 
         Spacer(Modifier.height(6.dp))
-        Text("Цена в скинтах", fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
+        Text(
+            "Цена в скинтах",
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFE4F2FF)
+        )
         OutlinedTextField(
             price,
             { price = it.filter(Char::isDigit) },
@@ -3429,7 +3513,11 @@ private fun RewardEditor(
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Лимит покупок", modifier = Modifier.weight(1f), color = Color(0xFFE4F2FF))
+                Text(
+                    "Лимит покупок",
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFFE4F2FF)
+                )
                 Switch(
                     limited,
                     { limited = it },
@@ -3466,18 +3554,22 @@ private fun RewardEditor(
             }
         }
 
-        Text("Инвентарь", modifier = Modifier.padding(top = if (limited) 15.dp else 0.dp), fontWeight = FontWeight.SemiBold, color = Color(0xFFE4F2FF))
-        Text(
-            "После покупки награда появится в инвентаре, где можно отметить её использование.",
-            fontSize = 8.sp,
-            color = Color(0xFFB1C4D8)
-        )
-
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Переместить в инвентарь", modifier = Modifier.weight(1f), color = Color(0xFFE4F2FF))
+            Text(
+                "Время доступа к приложениям",
+                modifier = Modifier.weight(1f),
+                color = Color(0xFFE4F2FF)
+            )
             Switch(
-                use,
-                { use = it },
+                accessEnabled,
+                {
+                    if (!accessPackagesLocked) {
+                        accessEnabled = it
+                        if (it) use = false
+                    }
+                },
+                enabled = !accessPackagesLocked,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color(0xFF03111C),
                     checkedTrackColor = NeonCyan,
@@ -3488,5 +3580,120 @@ private fun RewardEditor(
                 )
             )
         }
+
+        if (accessEnabled) {
+            Text(
+                "Минут за одну покупку",
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFE4F2FF)
+            )
+            OutlinedTextField(
+                accessMinutes,
+                { accessMinutes = it.filter(Char::isDigit) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                singleLine = true,
+                colors = pixelFieldColors(),
+                shape = RoundedCornerShape(0.dp)
+            )
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (accessPackagesLocked) {
+                    "Набор приложений закреплён: награда уже покупалась."
+                } else {
+                    "Выбери приложения для этой награды. У них будет общий запас времени."
+                },
+                fontSize = 8.sp,
+                color = Color(0xFFB1C4D8)
+            )
+
+            if (availableApps.isEmpty()) {
+                Text(
+                    "Нет доступных приложений. Сначала добавь приложения в разделе «Контроль приложений» или освободи их от другой награды.",
+                    fontSize = 8.sp,
+                    color = Color(0xFFFFB56B)
+                )
+            }
+
+            availableApps.forEach { app ->
+                val checked = app.packageName in selectedPackages
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !accessPackagesLocked) {
+                            selectedPackages = if (checked) {
+                                selectedPackages - app.packageName
+                            } else {
+                                selectedPackages + app.packageName
+                            }
+                        }
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { value ->
+                            if (!accessPackagesLocked) {
+                                selectedPackages = if (value) {
+                                    selectedPackages + app.packageName
+                                } else {
+                                    selectedPackages - app.packageName
+                                }
+                            }
+                        },
+                        enabled = !accessPackagesLocked,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = NeonCyan,
+                            uncheckedColor = Color(0xFF8299B2),
+                            checkmarkColor = Color(0xFF03111C)
+                        )
+                    )
+                    Text(
+                        app.label,
+                        modifier = Modifier.weight(1f),
+                        color = Color(0xFFE4F2FF),
+                        fontSize = 8.sp
+                    )
+                }
+            }
+
+            Text(
+                "Одно приложение может принадлежать только одной награде доступа.",
+                fontSize = 8.sp,
+                color = Color(0xFFB1C4D8)
+            )
+        } else {
+            Text(
+                "Инвентарь",
+                modifier = Modifier.padding(top = 8.dp),
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFE4F2FF)
+            )
+            Text(
+                "После покупки награда появится в инвентаре, где можно отметить её использование.",
+                fontSize = 8.sp,
+                color = Color(0xFFB1C4D8)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Переместить в инвентарь",
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFFE4F2FF)
+                )
+                Switch(
+                    use,
+                    { use = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(0xFF03111C),
+                        checkedTrackColor = NeonCyan,
+                        checkedBorderColor = NeonCyan,
+                        uncheckedThumbColor = Color(0xFF8299B2),
+                        uncheckedTrackColor = Color(0xFF172A40),
+                        uncheckedBorderColor = PanelBorder
+                    )
+                )
+            }
+        }
     }
 }
+\n

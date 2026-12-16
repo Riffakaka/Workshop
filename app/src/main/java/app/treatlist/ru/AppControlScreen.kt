@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private data class ControlAppEntry(
+internal data class ControlAppEntry(
     val packageName: String,
     val label: String
 )
@@ -28,7 +28,7 @@ private data class ControlAppEntry(
 private const val CONTROL_PREFS = "workshop_app_control"
 private const val CONTROL_PACKAGES_KEY = "selected_packages"
 
-private fun getLaunchableApps(context: Context): List<ControlAppEntry> {
+internal fun getLaunchableApps(context: Context): List<ControlAppEntry> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
