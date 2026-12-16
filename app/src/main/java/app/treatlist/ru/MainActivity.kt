@@ -3696,4 +3696,3 @@ private fun RewardEditor(
         }
     }
 }
-\n
