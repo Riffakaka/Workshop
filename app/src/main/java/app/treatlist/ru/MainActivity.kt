@@ -3943,7 +3943,7 @@ private fun RewardEditor(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(0.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Время доступа",
