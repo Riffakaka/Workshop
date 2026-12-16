@@ -10,13 +10,12 @@ class AppControlAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences("workshop_app_control", MODE_PRIVATE)
         val selectedPackages = prefs.getStringSet("selected_packages", emptySet()).orEmpty()
 
-        prefs.edit()
-            .putString(
-                "foreground_package",
-                if (packageName in selectedPackages) packageName else ""
-            )
-            .putLong("foreground_event_at", System.currentTimeMillis())
-            .apply()
+        if (packageName in selectedPackages) {
+            prefs.edit()
+                .putString("foreground_package", packageName)
+                .putLong("foreground_event_at", System.currentTimeMillis())
+                .apply()
+        }
     }
 
     override fun onInterrupt() = Unit
