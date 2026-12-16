@@ -94,9 +94,47 @@ private data class TaskItem(
     val cycleStartedAt: Long? = null, val lastCompletedAt: Long? = null
 ) { val done get() = completedCount >= if (repeat == "Никогда") 1 else max(1, timesPerDay) }
 private data class RewardItem(val id: String = UUID.randomUUID().toString(), val title: String, val price: Int, val limit: Int? = null, val bought: Int = 0, val useEnabled: Boolean = true, val accessMinutes: Int? = null, val accessPackages: Set<String> = emptySet())
-private data class OwnedItem(val id: String = UUID.randomUUID().toString(), val rewardId: String, val title: String, val boughtAt: Long, val usedAt: Long? = null, val useEnabled: Boolean = true)
+private data class OwnedItem(
+    val id: String = UUID.randomUUID().toString(),
+    val rewardId: String,
+    val title: String,
+    val boughtAt: Long,
+    val usedAt: Long? = null,
+    val useEnabled: Boolean = true,
+    val accessMinutes: Int? = null,
+    val accessPackages: Set<String> = emptySet()
+)
 private data class HistoryItem(val id: String = UUID.randomUUID().toString(), val text: String, val amount: Int, val date: Long, val kind: String)
 private data class AppData(val coins: Int = 0, val tasks: List<TaskItem> = emptyList(), val rewards: List<RewardItem> = emptyList(), val owned: List<OwnedItem> = emptyList(), val history: List<HistoryItem> = emptyList())
+
+private fun formatAccessTime(millis: Long): String {
+    val seconds = ((millis.coerceAtLeast(0L) + 999L) / 1000L)
+    val hours = seconds / 3600L
+    val minutes = (seconds % 3600L) / 60L
+    val remainingSeconds = seconds % 60L
+    return if (hours > 0L) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, remainingSeconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, remainingSeconds)
+    }
+}
+
+private fun isAccessGrantQueued(
+    grant: AppAccessGrant?,
+    allGrants: Collection<AppAccessGrant>
+): Boolean {
+    val current = grant ?: return false
+    val activationTime = current.activatedAt ?: return false
+    if (current.remainingMillis <= 0L) return false
+
+    return allGrants.any { other ->
+        other.id != current.id &&
+            other.isActivated &&
+            other.remainingMillis > 0L &&
+            (other.activatedAt ?: Long.MAX_VALUE) < activationTime &&
+            other.packages.intersect(current.packages).isNotEmpty()
+    }
+}
 
 private fun saveData(context: Context, d: AppData) {
     val root = JSONObject().put("coins", d.coins)
@@ -106,7 +144,7 @@ private fun saveData(context: Context, d: AppData) {
         put("reminder",t.reminder); put("reminderTime",t.reminderTime); put("cycle",t.cycleStartedAt ?: JSONObject.NULL); put("last",t.lastCompletedAt ?: JSONObject.NULL)
     }) } })
     root.put("rewards", JSONArray().apply { d.rewards.forEach { r -> put(JSONObject().put("id",r.id).put("title",r.title).put("price",r.price).put("limit",r.limit ?: JSONObject.NULL).put("bought",r.bought).put("use",r.useEnabled).put("accessMinutes",r.accessMinutes ?: JSONObject.NULL).put("accessPackages",JSONArray(r.accessPackages))) } })
-    root.put("owned", JSONArray().apply { d.owned.forEach { o -> put(JSONObject().put("id",o.id).put("rewardId",o.rewardId).put("title",o.title).put("bought",o.boughtAt).put("used",o.usedAt ?: JSONObject.NULL).put("use",o.useEnabled)) } })
+    root.put("owned", JSONArray().apply { d.owned.forEach { o -> put(JSONObject().put("id",o.id).put("rewardId",o.rewardId).put("title",o.title).put("bought",o.boughtAt).put("used",o.usedAt ?: JSONObject.NULL).put("use",o.useEnabled).put("accessMinutes",o.accessMinutes ?: JSONObject.NULL).put("accessPackages",JSONArray(o.accessPackages))) } })
     root.put("history", JSONArray().apply { d.history.forEach { h -> put(JSONObject().put("id",h.id).put("text",h.text).put("amount",h.amount).put("date",h.date).put("kind",h.kind)) } })
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(DATA_KEY, root.toString()).apply()
 }
@@ -123,7 +161,20 @@ private fun loadData(context: Context): AppData = runCatching {
         repeat=o.optString("repeat","Никогда"), intervalDays=o.optInt("interval",2), timesPerDay=o.optInt("times",1), completedCount=o.optInt("count"),
         reminder=o.optBoolean("reminder"), reminderTime=o.optString("reminderTime","09:00"), cycleStartedAt=nullableLong(o,"cycle"), lastCompletedAt=nullableLong(o,"last")
     ) } }, (0 until rewards.length()).map { i -> rewards.getJSONObject(i).let { o -> RewardItem(id=o.optString("id"),title=o.optString("title"),price=o.optInt("price"),limit=if(o.isNull("limit")) null else o.optInt("limit"),bought=o.optInt("bought"),useEnabled=o.optBoolean("use",true),accessMinutes=if(o.isNull("accessMinutes")) null else o.optInt("accessMinutes"),accessPackages=(o.optJSONArray("accessPackages") ?: JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }) } },
-        (0 until owned.length()).map { i -> owned.getJSONObject(i).let { o -> OwnedItem(o.optString("id"),o.optString("rewardId"),o.optString("title"),o.optLong("bought"),nullableLong(o,"used"),o.optBoolean("use",true)) } },
+        (0 until owned.length()).map { i -> owned.getJSONObject(i).let { o ->
+            OwnedItem(
+                id = o.optString("id"),
+                rewardId = o.optString("rewardId"),
+                title = o.optString("title"),
+                boughtAt = o.optLong("bought"),
+                usedAt = nullableLong(o, "used"),
+                useEnabled = o.optBoolean("use", true),
+                accessMinutes = if (o.isNull("accessMinutes")) null else o.optInt("accessMinutes"),
+                accessPackages = (o.optJSONArray("accessPackages") ?: JSONArray()).let { a ->
+                    (0 until a.length()).map { a.optString(it) }.toSet()
+                }
+            )
+        } },
         (0 until history.length()).map { i -> history.getJSONObject(i).let { o -> HistoryItem(o.optString("id"),o.optString("text"),o.optInt("amount"),o.optLong("date"),o.optString("kind")) } })
 }.getOrDefault(AppData())
 
@@ -325,6 +376,7 @@ private fun WorkshopApp() {
     var data by remember { mutableStateOf(loadData(context)) }
     var appResumed by remember { mutableStateOf(false) }
     var taskClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var inventoryClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("Задачи") }
     var taskDialog by remember { mutableStateOf(false) }
     var rewardDialog by remember { mutableStateOf(false) }
@@ -373,6 +425,74 @@ private fun WorkshopApp() {
             while (true) {
                 taskClock = System.currentTimeMillis()
                 delay(60_000)
+            }
+        }
+    }
+
+    LaunchedEffect(appResumed, tab) {
+        if (appResumed && tab == "Инвентарь") {
+            while (true) {
+                inventoryClock = System.currentTimeMillis()
+                delay(1000L)
+            }
+        }
+    }
+
+    LaunchedEffect(appResumed) {
+        if (appResumed) {
+            while (true) {
+                val snapshot = loadData(context)
+                val outstanding = snapshot.owned.filter {
+                    it.accessMinutes != null && it.usedAt == null
+                }
+
+                if (outstanding.isEmpty()) {
+                    delay(3000L)
+                    continue
+                }
+
+                // Восстанавливаем запись таймера, если покупка успела
+                // сохраниться в инвентаре, но не в хранилище доступа.
+                outstanding.forEach { item ->
+                    if (AppAccessStore.getGrantForOwnedId(context, item.id) == null) {
+                        AppAccessStore.addPendingGrant(
+                            context,
+                            item.id,
+                            item.rewardId,
+                            item.title,
+                            item.accessPackages,
+                            item.accessMinutes ?: 0
+                        )
+                    }
+                }
+
+                val completed = outstanding.filter { item ->
+                    val grant = AppAccessStore.getGrantForOwnedId(context, item.id)
+                    grant != null && grant.isActivated && grant.remainingMillis <= 0L
+                }
+
+                if (completed.isNotEmpty()) {
+                    val completedIds = completed.map { it.id }.toSet()
+                    val now = System.currentTimeMillis()
+
+                    update(
+                        snapshot.copy(
+                            owned = snapshot.owned.map {
+                                if (it.id in completedIds) it.copy(usedAt = now) else it
+                            },
+                            history = completed.map {
+                                HistoryItem(
+                                    text = it.title,
+                                    amount = 1,
+                                    date = now,
+                                    kind = "used"
+                                )
+                            } + snapshot.history
+                        )
+                    )
+                }
+
+                delay(1000L)
             }
         }
     }
@@ -514,7 +634,36 @@ private fun WorkshopApp() {
                 when(tab) {
                     "Задачи" -> TaskScreen(data,taskClock,fg,muted,card,{ editing=null;taskDialog=true },{ completing=it;completionQty=1 },{ deleting=it },{ editing=it;taskDialog=true })
                     "Магазин" -> ShopScreen(data,fg,muted,card,{editingReward=null;rewardDialog=true},{ r -> buyingReward=r },{ r -> removingReward=r },{ r -> editingReward=r;rewardDialog=true })
-                    "Инвентарь" -> InventoryScreen(data,fg,muted,card,{ stack -> using=stack;useQty=1 })
+                    "Инвентарь" -> InventoryScreen(
+                        data,
+                        fg,
+                        muted,
+                        card,
+                        inventoryClock,
+                        { stack -> using = stack; useQty = 1 },
+                        { item ->
+                            val activated = AppAccessStore.activateGrants(context, listOf(item.id))
+                            if (item.id in activated) {
+                                inventoryClock = System.currentTimeMillis()
+                                val launchIntent = item.accessPackages.asSequence()
+                                    .mapNotNull { context.packageManager.getLaunchIntentForPackage(it) }
+                                    .firstOrNull()
+
+                                if (launchIntent != null) {
+                                    runCatching {
+                                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(launchIntent)
+                                    }.onFailure {
+                                        notice = "Награда активирована, но приложение не удалось открыть."
+                                    }
+                                } else {
+                                    notice = "Награда активирована, но приложение не удалось открыть."
+                                }
+                            } else {
+                                notice = "Не удалось активировать эту награду."
+                            }
+                        }
+                    )
                     "Контроль" -> AppControlScreen()
                     else -> HistoryScreen(data,fg,muted,card,search,{search=it},kind,{kind=it},period,{period=it})
                 }
@@ -537,14 +686,8 @@ private fun WorkshopApp() {
             "workshop_app_control", Context.MODE_PRIVATE
         ).getStringSet("selected_packages", emptySet()).orEmpty()
 
-        val occupiedAccessPackages = data.rewards
-            .filter { it.id != editingReward?.id && it.accessMinutes != null }
-            .flatMap { it.accessPackages }
-            .toSet()
-
         val availableAccessApps = getLaunchableApps(context).filter {
-            it.packageName in controlledPackages &&
-                it.packageName !in occupiedAccessPackages
+            it.packageName in controlledPackages
         }
 
         RewardEditor(
@@ -619,12 +762,29 @@ private fun WorkshopApp() {
                     val now = System.currentTimeMillis()
                     val cost = reward.price * actualQty
 
-                    if (reward.accessMinutes != null) {
-                        AppAccessStore.addTime(
-                            context,
-                            reward.accessPackages,
-                            reward.accessMinutes * actualQty
+                    val accessMinutesForPurchase = reward.accessMinutes
+                    val purchasedItems = List(actualQty) {
+                        OwnedItem(
+                            rewardId = reward.id,
+                            title = reward.title,
+                            boughtAt = now,
+                            useEnabled = accessMinutesForPurchase != null || reward.useEnabled,
+                            accessMinutes = accessMinutesForPurchase,
+                            accessPackages = reward.accessPackages
                         )
+                    }
+
+                    if (accessMinutesForPurchase != null) {
+                        purchasedItems.forEach { item ->
+                            AppAccessStore.addPendingGrant(
+                                context,
+                                item.id,
+                                reward.id,
+                                reward.title,
+                                reward.accessPackages,
+                                accessMinutesForPurchase
+                            )
+                        }
                     }
 
                     update(data.copy(
@@ -634,18 +794,7 @@ private fun WorkshopApp() {
                                 it.copy(bought = it.bought + actualQty)
                             } else it
                         },
-                        owned = if (reward.accessMinutes == null) {
-                            List(actualQty) {
-                                OwnedItem(
-                                    rewardId = reward.id,
-                                    title = reward.title,
-                                    boughtAt = now,
-                                    useEnabled = reward.useEnabled
-                                )
-                            } + data.owned
-                        } else {
-                            data.owned
-                        },
+                        owned = purchasedItems + data.owned,
                         history = listOf(
                             HistoryItem(
                                 text = if (actualQty > 1) {
@@ -2303,11 +2452,186 @@ private fun taskMeta(t:TaskItem):String {
             };PixelActionButton(if(r.limit!=null&&r.bought>=r.limit) "Куплено" else "Обменять",enabled=data.coins>=r.price&&(r.limit==null||r.bought<r.limit),onClick={onBuy(r)}) };IconButton(onClick={onRemove(r)}){Icon(Icons.Default.DeleteOutline,null,tint=muted,modifier=Modifier.size(18.dp))} } } }
 }
 
-@Composable private fun InventoryScreen(data:AppData,fg:Color,muted:Color,card:Color,onUse:(List<OwnedItem>)->Unit) {
-    ScreenHeader("Инвентарь","Купленные награды, готовые к использованию",fg)
-    val pending=data.owned.filter{it.useEnabled&&it.usedAt==null}.groupBy{it.title};val used=data.owned.filter{it.useEnabled&&it.usedAt!=null}.groupBy{it.title}
-    if(pending.isEmpty()&&used.isEmpty()) EmptyState("Инвентарь пока пуст","Награды с включённой опцией «Переместить в инвентарь» появятся здесь после покупки.",fg,card)
-    LazyColumn { if(pending.isNotEmpty()) { item { Text("Ожидают использования · ${pending.values.sumOf{it.size}}",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(bottom=9.dp)) };items(pending.entries.toList(),key={it.key}) { (title,items) -> ItemCard(card) { Icon(Icons.Default.Inventory2,null,tint=Color(0xFFA6F5FF));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){MarqueeTitle(title,color=if(fg==Color.White) Purple else fg,modifier=Modifier.fillMaxWidth());Text("В наличии: ${items.size}",color=muted,fontSize=11.sp)};PixelActionButton("Использовать",onClick={onUse(items)}) } } }; if(used.isNotEmpty()) { item { Text("Уже использованы · ${used.values.sumOf{it.size}}",fontWeight=FontWeight.Bold,color=muted,modifier=Modifier.padding(vertical=12.dp)) };items(used.entries.toList(),key={"used-${it.key}"}) { (title,items) -> ItemCard(card.copy(alpha=.65f)){Icon(Icons.Default.CheckCircle,null,tint=Purple);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){MarqueeTitle(title,color=muted,modifier=Modifier.fillMaxWidth());Text("Использовано: ${items.size}",color=muted,fontSize=11.sp)} } } } }
+@Composable
+private fun InventoryScreen(
+    data: AppData,
+    fg: Color,
+    muted: Color,
+    card: Color,
+    refreshToken: Long,
+    onUse: (List<OwnedItem>) -> Unit,
+    onActivateAccess: (OwnedItem) -> Unit
+) {
+    val context = LocalContext.current
+    ScreenHeader("Инвентарь", "Купленные награды, готовые к использованию", fg)
+
+    val regularPending = data.owned
+        .filter { it.useEnabled && it.accessMinutes == null && it.usedAt == null }
+        .groupBy { it.title }
+    val regularUsed = data.owned
+        .filter { it.useEnabled && it.accessMinutes == null && it.usedAt != null }
+        .groupBy { it.title }
+
+    val accessPending = data.owned.filter {
+        it.accessMinutes != null && it.usedAt == null
+    }
+    val accessUsed = data.owned.filter {
+        it.accessMinutes != null && it.usedAt != null
+    }
+
+    val accessGrants = remember(data.owned, refreshToken) {
+        AppAccessStore.getGrants(context)
+            .filter { it.ownedId.isNotBlank() }
+            .associateBy { it.ownedId }
+    }
+
+    val regularPendingCount = regularPending.values.sumOf { it.size }
+    val regularUsedCount = regularUsed.values.sumOf { it.size }
+
+    if (
+        regularPending.isEmpty() &&
+        regularUsed.isEmpty() &&
+        accessPending.isEmpty() &&
+        accessUsed.isEmpty()
+    ) {
+        EmptyState(
+            "Инвентарь пока пуст",
+            "Купленные награды появятся здесь после покупки.",
+            fg,
+            card
+        )
+    }
+
+    LazyColumn {
+        if (accessPending.isNotEmpty()) {
+            item {
+                Text(
+                    "Доступ к приложениям · ${accessPending.size}",
+                    fontWeight = FontWeight.Bold,
+                    color = muted,
+                    modifier = Modifier.padding(bottom = 9.dp, top = 4.dp)
+                )
+            }
+
+            items(accessPending, key = { "access-${it.id}" }) { owned ->
+                val grant = accessGrants[owned.id]
+                val active = grant?.let { it.isActivated && it.remainingMillis > 0L } == true
+                val queued = isAccessGrantQueued(grant, accessGrants.values)
+
+                ItemCard(card) {
+                    Icon(Icons.Default.Inventory2, null, tint = Color(0xFFA6F5FF))
+                    Spacer(Modifier.width(12.dp))
+
+                    Column(Modifier.weight(1f)) {
+                        MarqueeTitle(
+                            owned.title,
+                            color = if (fg == Color.White) Purple else fg,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        when {
+                            grant == null -> {
+                                Text("Подготавливаем награду...", color = muted, fontSize = 10.sp)
+                            }
+                            active && queued -> {
+                                Text("Активирована · в очереди", color = muted, fontSize = 10.sp)
+                            }
+                            active -> {
+                                Text("Активирована", color = Color(0xFF70F6FF), fontSize = 10.sp)
+                            }
+                            grant?.isActivated == true -> {
+                                Text("Время истрачено", color = muted, fontSize = 10.sp)
+                            }
+                            else -> {
+                                Text(
+                                    "Ожидает активации · ${owned.accessMinutes} мин.",
+                                    color = muted,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+
+                        if (active && grant != null) {
+                            Text(
+                                formatAccessTime(grant.remainingMillis),
+                                color = NeonCyan,
+                                fontFamily = HandjetFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp
+                            )
+                        }
+                    }
+
+                    if (grant != null && !grant.isActivated && grant.remainingMillis > 0L) {
+                        PixelActionButton(
+                            "Использовать",
+                            onClick = { onActivateAccess(owned) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (regularPending.isNotEmpty()) {
+            item {
+                Text(
+                    "Ожидают использования · $regularPendingCount",
+                    fontWeight = FontWeight.Bold,
+                    color = muted,
+                    modifier = Modifier.padding(vertical = 9.dp)
+                )
+            }
+
+            items(regularPending.entries.toList(), key = { it.key }) { (title, items) ->
+                ItemCard(card) {
+                    Icon(Icons.Default.Inventory2, null, tint = Color(0xFFA6F5FF))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        MarqueeTitle(
+                            title,
+                            color = if (fg == Color.White) Purple else fg,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("В наличии: ${items.size}", color = muted, fontSize = 11.sp)
+                    }
+                    PixelActionButton("Использовать", onClick = { onUse(items) })
+                }
+            }
+        }
+
+        if (regularUsed.isNotEmpty() || accessUsed.isNotEmpty()) {
+            item {
+                Text(
+                    "Уже использованы · ${regularUsedCount + accessUsed.size}",
+                    fontWeight = FontWeight.Bold,
+                    color = muted,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            }
+
+            items(regularUsed.entries.toList(), key = { "used-${it.key}" }) { (title, items) ->
+                ItemCard(card.copy(alpha = .65f)) {
+                    Icon(Icons.Default.CheckCircle, null, tint = Purple)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        MarqueeTitle(title, color = muted, modifier = Modifier.fillMaxWidth())
+                        Text("Использовано: ${items.size}", color = muted, fontSize = 11.sp)
+                    }
+                }
+            }
+
+            items(accessUsed, key = { "access-used-${it.id}" }) { owned ->
+                ItemCard(card.copy(alpha = .65f)) {
+                    Icon(Icons.Default.CheckCircle, null, tint = Purple)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        MarqueeTitle(owned.title, color = muted, modifier = Modifier.fillMaxWidth())
+                        Text("Время доступа истрачено", color = muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable private fun HistoryScreen(data:AppData,fg:Color,muted:Color,card:Color,search:String,onSearch:(String)->Unit,kind:String,onKind:(String)->Unit,period:String,onPeriod:(String)->Unit) {
@@ -3601,7 +3925,7 @@ private fun RewardEditor(
                 if (accessPackagesLocked) {
                     "Набор приложений закреплён: награда уже покупалась."
                 } else {
-                    "Выбери приложения для этой награды. У них будет общий запас времени."
+                    "Выбранные приложения делят время этой награды. Другие награды могут использовать те же приложения со своими отдельными таймерами."
                 },
                 fontSize = 8.sp,
                 color = Color(0xFFB1C4D8)
@@ -3609,7 +3933,7 @@ private fun RewardEditor(
 
             if (availableApps.isEmpty()) {
                 Text(
-                    "Нет доступных приложений. Сначала добавь приложения в разделе «Контроль приложений» или освободи их от другой награды.",
+                    "Нет доступных приложений. Сначала добавь приложения в разделе «Контроль приложений».",
                     fontSize = 8.sp,
                     color = Color(0xFFFFB56B)
                 )
@@ -3658,7 +3982,7 @@ private fun RewardEditor(
             }
 
             Text(
-                "Одно приложение может принадлежать только одной награде доступа.",
+                "Одно приложение можно включать в несколько наград. У каждой покупки будет собственный запас времени.",
                 fontSize = 8.sp,
                 color = Color(0xFFB1C4D8)
             )
