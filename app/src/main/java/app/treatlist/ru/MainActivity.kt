@@ -500,6 +500,20 @@ private fun WorkshopApp() {
             }
         }
     }
+    val latestData by rememberUpdatedState(data)
+    LaunchedEffect(Unit) {
+        while (true) {
+            val current = latestData
+            val now = System.currentTimeMillis()
+            val retained = current.owned.filterNot { owned ->
+                owned.usedAt != null && now - owned.usedAt >= 72L * 60L * 60L * 1000L
+            }
+            if (retained.size != current.owned.size) {
+                update(current.copy(owned = retained))
+            }
+            delay(60_000L)
+        }
+    }
     LaunchedEffect(data.tasks) {
         while (true) {
             val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -2597,14 +2611,21 @@ private fun InventoryScreen(
 
                     }
                     if (active && grant != null) {
-                        Text(
-                            formatAccessTime(grant.remainingMillis),
-                            color = NeonCyan,
-                            fontFamily = HandjetFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .widthIn(min = 120.dp)
+                                .height(30.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Text(
+                                formatAccessTime(grant.remainingMillis),
+                                color = NeonCyan,
+                                fontFamily = HandjetFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp
+                            )
+                        }
                     } else if (grant != null && !grant.isActivated && grant.remainingMillis > 0L) {
                         PixelActionButton(
                             "Использовать",
@@ -3921,10 +3942,10 @@ private fun RewardEditor(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Время доступа к приложениям",
+                "Время доступа",
                 modifier = Modifier.weight(1f),
                 color = Color(0xFFE4F2FF)
             )
