@@ -2620,6 +2620,7 @@ private fun InventoryScreen(
                         ) {
                             Text(
                                 formatAccessTime(grant.remainingMillis),
+                                modifier = Modifier.padding(end = 13.dp),
                                 color = NeonCyan,
                                 fontFamily = HandjetFont,
                                 fontWeight = FontWeight.Bold,
@@ -3942,7 +3943,7 @@ private fun RewardEditor(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Время доступа",

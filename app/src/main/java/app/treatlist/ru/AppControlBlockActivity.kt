@@ -106,7 +106,11 @@ class AppControlBlockActivity : ComponentActivity() {
                                     )
                                 )
                                 finish()
-                            }
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF70F6FF),
+                                contentColor = Color.White
+                            )
                         ) {
                             Text(
                                 "ВЕРНУТЬСЯ В МАСТЕРСКУЮ",
