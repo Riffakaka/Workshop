@@ -2,6 +2,7 @@ package app.treatlist.ru
 
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Size
@@ -23,6 +24,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.animation.core.LinearEasing
@@ -378,6 +380,8 @@ private fun WorkshopApp() {
     var taskClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var inventoryClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("Задачи") }
+    var previousTab by remember { mutableStateOf("Задачи") }
+    BackHandler(enabled = tab == "Контроль") { tab = previousTab }
     var taskDialog by remember { mutableStateOf(false) }
     var rewardDialog by remember { mutableStateOf(false) }
     var editingReward by remember { mutableStateOf<RewardItem?>(null) }
@@ -545,6 +549,11 @@ private fun WorkshopApp() {
         typography = WorkshopTypography
     ) {
         Box(Modifier.fillMaxSize().pixelBackdrop()) {
+            if (tab == "Контроль") {
+                Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
+                    AppControlScreen()
+                }
+            } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=17.dp)) {
                 Row(
                     Modifier.fillMaxWidth().padding(top=16.dp,bottom=16.dp),
@@ -560,14 +569,6 @@ private fun WorkshopApp() {
                             maxLines=1,
                             softWrap=false,
                             overflow=TextOverflow.Clip
-                        )
-                    }
-                    IconButton(onClick = { tab = "Контроль" }) {
-                        Icon(
-                            Icons.Default.Apps,
-                            contentDescription = "Контроль приложений",
-                            tint = if (tab == "Контроль") NeonCyan else Color(0xFF9AB4C8),
-                            modifier = Modifier.size(23.dp)
                         )
                     }
                     Row(
@@ -664,10 +665,53 @@ private fun WorkshopApp() {
                             }
                         }
                     )
-                    "Контроль" -> AppControlScreen()
                     else -> HistoryScreen(data,fg,muted,card,search,{search=it},kind,{kind=it},period,{period=it})
                 }
                 Spacer(Modifier.height(18.dp))
+            }
+            }
+
+            if (tab == "Контроль") {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(28.dp)
+                        .pointerInput(tab) {
+                            var drag = 0f
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { change, amount ->
+                                    change.consume()
+                                    drag += amount
+                                },
+                                onDragEnd = {
+                                    if (drag < -72.dp.toPx()) tab = previousTab
+                                }
+                            )
+                        }
+                )
+            } else {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(28.dp)
+                        .pointerInput(tab) {
+                            var drag = 0f
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { change, amount ->
+                                    change.consume()
+                                    drag += amount
+                                },
+                                onDragEnd = {
+                                    if (drag > 72.dp.toPx()) {
+                                        previousTab = tab
+                                        tab = "Контроль"
+                                    }
+                                }
+                            )
+                        }
+                )
             }
         }
     }
