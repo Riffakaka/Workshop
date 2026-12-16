@@ -2551,18 +2551,17 @@ private fun InventoryScreen(
                             }
                         }
 
-                        if (active && grant != null) {
-                            Text(
-                                formatAccessTime(grant.remainingMillis),
-                                color = NeonCyan,
-                                fontFamily = HandjetFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 19.sp
-                            )
-                        }
                     }
-
-                    if (grant != null && !grant.isActivated && grant.remainingMillis > 0L) {
+                    if (active && grant != null) {
+                        Text(
+                            formatAccessTime(grant.remainingMillis),
+                            color = NeonCyan,
+                            fontFamily = HandjetFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 19.sp,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    } else if (grant != null && !grant.isActivated && grant.remainingMillis > 0L) {
                         PixelActionButton(
                             "Использовать",
                             onClick = { onActivateAccess(owned) }
