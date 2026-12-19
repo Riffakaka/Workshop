@@ -38,6 +38,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Run unit tests for both variants
+        run: gradle --no-daemon testStableDebugUnitTest testDevDebugUnitTest
+
       - name: Build both APK variants
         run: gradle --no-daemon assembleStableDebug assembleDevDebug
 
