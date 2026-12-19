@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+    ndkVersion = "27.0.12077973"
     namespace = "app.treatlist.ru"
     compileSdk = 35
     defaultConfig {
@@ -13,6 +14,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        externalNativeBuild {
+            cmake {
+                abiFilters += "arm64-v8a"
+            }
+        }
     }
     flavorDimensions += "edition"
 
@@ -35,6 +41,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 }
 
 dependencies {
