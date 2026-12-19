@@ -142,6 +142,8 @@ internal fun ArgusDiagnosticsScreen(
             )
         }
 
+        ArgusModelImportCard()
+
         Text(
             "Важно: эта проверка ещё не загружает языковую модель GGUF " +
                 "и не генерирует ответы. Она проверяет только нативный движок.",
