@@ -23,9 +23,9 @@ android {
         }
         create("dev") {
             dimension = "edition"
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = ".argus"
             versionNameSuffix = "-dev"
-            resValue("string", "app_name", "Мастерская Тест")
+            resValue("string", "app_name", "Мастерская АРГУС")
         }
     }
 
