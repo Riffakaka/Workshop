@@ -1,5 +1,7 @@
 package app.treatlist.ru
 
+import app.treatlist.ru.argus.intelligence.ArgusDiagnosticsScreen
+
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -381,7 +383,7 @@ private fun WorkshopApp() {
     var inventoryClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("Задачи") }
     var previousTab by remember { mutableStateOf("Задачи") }
-    BackHandler(enabled = tab == "Контроль") { tab = previousTab }
+    BackHandler(enabled = tab == "Контроль" || tab == "АРГУС") { tab = previousTab }
     var taskDialog by remember { mutableStateOf(false) }
     var rewardDialog by remember { mutableStateOf(false) }
     var editingReward by remember { mutableStateOf<RewardItem?>(null) }
@@ -563,9 +565,13 @@ private fun WorkshopApp() {
         typography = WorkshopTypography
     ) {
         Box(Modifier.fillMaxSize().pixelBackdrop()) {
-            if (tab == "Контроль") {
+            if (tab == "Контроль" || tab == "АРГУС") {
                 Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
-                    AppControlScreen()
+                    if (tab == "Контроль") {
+                        AppControlScreen()
+                    } else {
+                        ArgusDiagnosticsScreen(onBack = { tab = previousTab })
+                    }
                 }
             } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=17.dp)) {
@@ -585,6 +591,19 @@ private fun WorkshopApp() {
                             overflow=TextOverflow.Clip
                         )
                     }
+                    Text(
+                        "АРГУС",
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .clickable {
+                                previousTab = tab
+                                tab = "АРГУС"
+                            },
+                        color = NeonCyan,
+                        fontFamily = PixelFont,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     Row(
                         Modifier.padding(horizontal=11.dp,vertical=9.dp),
                         verticalAlignment=Alignment.CenterVertically
@@ -685,7 +704,7 @@ private fun WorkshopApp() {
             }
             }
 
-            if (tab == "Контроль") {
+            if (tab == "Контроль" || tab == "АРГУС") {
                 Box(
                     Modifier
                         .align(Alignment.CenterEnd)
