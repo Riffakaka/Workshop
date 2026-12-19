@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,12 +30,41 @@ import kotlinx.coroutines.withContext
 internal fun ArgusDiagnosticsScreen(
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val engine = remember { LlamaCppEngine() }
+    val modelFile = remember(context) {
+        ArgusModelStorage.modelFile(context)
+    }
+    var modelFileExists by remember {
+        mutableStateOf(modelFile.isFile && modelFile.length() > 0L)
+    }
+
     var checking by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
     var backendInfo by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val scope = rememberCoroutineScope()
+    var modelLoaded by remember {
+        mutableStateOf(engine.isModelLoaded())
+    }
+    var modelLoading by remember { mutableStateOf(false) }
+    var modelStatus by remember {
+        mutableStateOf(
+            if (modelLoaded) {
+                "Модель уже загружена в память"
+            } else {
+                "Модель не загружена в оперативную память"
+            }
+        )
+    }
+
+    val cyan = Color(0xFF70F6FF)
+    val white = Color(0xFFF3EFFF)
+    val muted = Color(0xFF9AB4C8)
+    val warning = Color(0xFFFFD166)
+    val pink = Color(0xFFFF729D)
 
     Column(
         modifier = Modifier
@@ -45,21 +75,21 @@ internal fun ArgusDiagnosticsScreen(
     ) {
         Text(
             "АРГУС",
-            color = Color(0xFF70F6FF),
+            color = cyan,
             fontSize = 25.sp,
             fontWeight = FontWeight.Bold
         )
 
         Text(
             "Диагностика интеллектуального ядра",
-            color = Color(0xFFF3EFFF),
+            color = white,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold
         )
 
         Text(
-            "Проверяем загрузку JNI-библиотеки и инициализацию нативного backend llama.cpp.",
-            color = Color(0xFF9AB4C8),
+            "Проверяем JNI, нативный backend llama.cpp и локальную языковую модель.",
+            color = muted,
             fontSize = 13.sp
         )
 
@@ -71,10 +101,10 @@ internal fun ArgusDiagnosticsScreen(
                 else -> "ожидание проверки"
             },
             color = when {
-                checking -> Color(0xFFFFD166)
-                errorMessage != null -> Color(0xFFFF729D)
-                checked -> Color(0xFF70F6FF)
-                else -> Color(0xFF9AB4C8)
+                checking -> warning
+                errorMessage != null -> pink
+                checked -> cyan
+                else -> muted
             },
             fontWeight = FontWeight.Bold
         )
@@ -83,10 +113,11 @@ internal fun ArgusDiagnosticsScreen(
             onClick = {
                 if (!checking && !checked) {
                     checking = true
+
                     scope.launch {
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
-                                LlamaCppEngine().getBackendInfo()
+                                engine.getBackendInfo()
                             }
                         }
 
@@ -106,7 +137,7 @@ internal fun ArgusDiagnosticsScreen(
             enabled = !checking && !checked,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF70F6FF),
+                containerColor = cyan,
                 contentColor = Color(0xFF03111C)
             )
         ) {
@@ -119,35 +150,165 @@ internal fun ArgusDiagnosticsScreen(
         if (backendInfo != null) {
             Text(
                 "ИНФОРМАЦИЯ О BACKEND",
-                color = Color(0xFF70F6FF),
+                color = cyan,
                 fontWeight = FontWeight.Bold
             )
+
             Text(
                 backendInfo.orEmpty(),
-                color = Color(0xFFF3EFFF),
+                color = white,
                 fontSize = 12.sp
             )
         }
 
         if (errorMessage != null) {
             Text(
-                "ОШИБКА ЗАГРУЗКИ",
-                color = Color(0xFFFF729D),
+                "ОШИБКА",
+                color = pink,
                 fontWeight = FontWeight.Bold
             )
+
             Text(
                 errorMessage.orEmpty(),
-                color = Color(0xFFF3EFFF),
+                color = white,
                 fontSize = 12.sp
             )
         }
 
-        ArgusModelImportCard()
+        ArgusModelImportCard(
+            onModelImported = {
+                modelFileExists = true
+            }
+        )
 
         Text(
-            "Важно: эта проверка ещё не загружает языковую модель GGUF " +
-                "и не генерирует ответы. Она проверяет только нативный движок.",
-            color = Color(0xFF9AB4C8),
+            "ЗАГРУЗКА ИНТЕЛЛЕКТА",
+            color = cyan,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "Qwen3-1.7B · Q4_K_M\n" +
+                "Контекст: 2048 токенов\n" +
+                "Вычисления: CPU · 4 потока",
+            color = white,
+            fontSize = 13.sp
+        )
+
+        Text(
+            "Состояние модели: $modelStatus",
+            color = when {
+                modelLoading -> warning
+                modelLoaded -> cyan
+                modelStatus.startsWith("Ошибка") -> pink
+                else -> muted
+            },
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Button(
+            onClick = {
+                if (!modelLoading && !modelLoaded) {
+                    modelLoading = true
+                    modelStatus = "Загрузка GGUF и создание контекста..."
+
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                engine.loadModel(
+                                    modelFile = modelFile,
+                                    contextSize = 2048,
+                                    threads = 4
+                                )
+                            }
+                        }
+
+                        result.onSuccess { message ->
+                            val loaded = withContext(Dispatchers.IO) {
+                                engine.isModelLoaded()
+                            }
+
+                            modelLoaded = loaded
+                            modelStatus = message
+                        }.onFailure { error ->
+                            modelLoaded = false
+                            modelStatus =
+                                "Ошибка: ${error.message ?: error::class.java.simpleName}"
+                        }
+
+                        modelLoading = false
+                    }
+                }
+            },
+            enabled = !modelLoading && !modelLoaded && modelFileExists,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = cyan,
+                contentColor = Color(0xFF03111C)
+            )
+        ) {
+            Text(
+                when {
+                    modelLoading -> "ЗАГРУЗКА МОДЕЛИ..."
+                    modelLoaded -> "МОДЕЛЬ ЗАГРУЖЕНА"
+                    !modelFileExists -> "СНАЧАЛА ИМПОРТИРУЙТЕ GGUF"
+                    else -> "ЗАГРУЗИТЬ МОДЕЛЬ В ПАМЯТЬ"
+                },
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Button(
+            onClick = {
+                if (!modelLoading && modelLoaded) {
+                    modelLoading = true
+                    modelStatus = "Освобождение памяти..."
+
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                engine.unloadModel()
+                            }
+                        }
+
+                        result.onSuccess {
+                            modelLoaded = false
+                            modelStatus = "Модель выгружена из памяти"
+                        }.onFailure { error ->
+                            modelStatus =
+                                "Ошибка выгрузки: ${error.message ?: error::class.java.simpleName}"
+                        }
+
+                        modelLoading = false
+                    }
+                }
+            },
+            enabled = !modelLoading && modelLoaded,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF243B55),
+                contentColor = white
+            )
+        ) {
+            Text(
+                "ВЫГРУЗИТЬ МОДЕЛЬ И ОСВОБОДИТЬ ПАМЯТЬ",
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Text(
+            "Загрузка модели занимает оперативную память. " +
+                "При первом запуске закройте тяжёлые приложения. " +
+                "Пока модель загружается, не сворачивайте Мастерскую.",
+            color = muted,
+            fontSize = 12.sp
+        )
+
+        Text(
+            "Следующий этап после успешной загрузки — токенизация, " +
+                "обработка запросов и генерация текста.",
+            color = muted,
             fontSize = 12.sp
         )
 

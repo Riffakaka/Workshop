@@ -107,7 +107,7 @@ internal object ArgusModelStorage {
 }
 
 @Composable
-internal fun ArgusModelImportCard() {
+internal fun ArgusModelImportCard(onModelImported: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -152,6 +152,7 @@ internal fun ArgusModelImportCard() {
                 result.onSuccess { file ->
                     modelPath = file.absolutePath
                     status = "Импорт завершён. SHA-256 совпадает."
+                    onModelImported()
                 }.onFailure { error ->
                     status = "Ошибка импорта: ${
                         error.message ?: error::class.java.simpleName
