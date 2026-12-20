@@ -40,6 +40,48 @@ class LlamaCppEngine {
         )
     }
 
+    /**
+     * Генерирует ответ локальной языковой моделью.
+     *
+     * maxTokens ограничивает длину ответа.
+     */
+    fun generate(
+        prompt: String,
+        maxTokens: Int = 128
+    ): String {
+        require(prompt.isNotBlank()) {
+            "Запрос не должен быть пустым"
+        }
+
+        require(maxTokens in 1..512) {
+            "Лимит генерации должен быть от 1 до 512 токенов"
+        }
+
+        check(nativeIsModelLoaded()) {
+            "Сначала загрузите языковую модель"
+        }
+
+        val chatPrompt = buildString {
+            append("<|im_start|>system\n")
+            append(
+                "Ты — локальная языковая модель, работающая в составе " +
+                    "интеллектуальной системы АРГУС. " +
+                    "Отвечай на русском языке. " +
+                    "Различай факты и предположения. " +
+                    "Если не знаешь ответа, прямо сообщи об этом."
+            )
+            append("<|im_end|>\n")
+
+            append("<|im_start|>user\n")
+            append(prompt)
+            append("\n<|im_end|>\n")
+
+            append("<|im_start|>assistant\n")
+        }
+
+        return nativeGenerate(chatPrompt, maxTokens)
+    }
+
     fun isModelLoaded(): Boolean {
         return nativeIsModelLoaded()
     }
@@ -54,6 +96,11 @@ class LlamaCppEngine {
         modelPath: String,
         contextSize: Int,
         threads: Int
+    ): String
+
+    private external fun nativeGenerate(
+        prompt: String,
+        maxTokens: Int
     ): String
 
     private external fun nativeIsModelLoaded(): Boolean

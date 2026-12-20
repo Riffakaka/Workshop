@@ -50,6 +50,7 @@ internal fun ArgusDiagnosticsScreen(
         mutableStateOf(engine.isModelLoaded())
     }
     var modelLoading by remember { mutableStateOf(false) }
+    var modelGenerating by remember { mutableStateOf(false) }
     var modelStatus by remember {
         mutableStateOf(
             if (modelLoaded) {
@@ -209,7 +210,7 @@ internal fun ArgusDiagnosticsScreen(
 
         Button(
             onClick = {
-                if (!modelLoading && !modelLoaded) {
+                if (!modelLoading && !modelGenerating && !modelLoaded) {
                     modelLoading = true
                     modelStatus = "Загрузка GGUF и создание контекста..."
 
@@ -241,7 +242,7 @@ internal fun ArgusDiagnosticsScreen(
                     }
                 }
             },
-            enabled = !modelLoading && !modelLoaded && modelFileExists,
+            enabled = !modelLoading && !modelGenerating && !modelLoaded && modelFileExists,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = cyan,
@@ -259,9 +260,18 @@ internal fun ArgusDiagnosticsScreen(
             )
         }
 
+        ArgusGenerationTestCard(
+            engine = engine,
+            modelLoaded = modelLoaded,
+            modelOperationInProgress = modelLoading || modelGenerating,
+            onGeneratingChanged = { generating ->
+                modelGenerating = generating
+            }
+        )
+
         Button(
             onClick = {
-                if (!modelLoading && modelLoaded) {
+                if (!modelLoading && !modelGenerating && modelLoaded) {
                     modelLoading = true
                     modelStatus = "Освобождение памяти..."
 
@@ -284,7 +294,7 @@ internal fun ArgusDiagnosticsScreen(
                     }
                 }
             },
-            enabled = !modelLoading && modelLoaded,
+            enabled = !modelLoading && !modelGenerating && modelLoaded,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFF243B55),
