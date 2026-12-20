@@ -99,7 +99,7 @@ internal fun ArgusGenerationTestCard(
                             val generated = withContext(Dispatchers.IO) {
                                 engine.generate(
                                     prompt = request,
-                                    maxTokens = 128
+                                    maxTokens = 256
                                 )
                             }
 
