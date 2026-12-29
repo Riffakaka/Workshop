@@ -40,7 +40,10 @@ data class ArgusGenerationResult(
     val text: String,
     val promptTokens: Int? = null,
     val generatedTokens: Int? = null,
-    val durationMs: Long
+    val durationMs: Long,
+    val tokenizationDurationMs: Long? = null,
+    val promptProcessingDurationMs: Long? = null,
+    val generationDurationMs: Long? = null
 )
 
 /**

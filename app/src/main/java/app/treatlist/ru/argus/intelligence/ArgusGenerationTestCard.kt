@@ -42,6 +42,9 @@ internal fun ArgusGenerationTestCard(
 
     var response by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var generationMetrics by remember {
+        mutableStateOf<ArgusGenerationResult?>(null)
+    }
     var generating by remember { mutableStateOf(false) }
 
     val cyan = Color(0xFF70F6FF)
@@ -91,25 +94,28 @@ internal fun ArgusGenerationTestCard(
                     onGeneratingChanged(true)
                     response = ""
                     errorMessage = null
+                    generationMetrics = null
 
                     val request = prompt.trim()
 
                     scope.launch {
                         try {
                             val generated = withContext(Dispatchers.IO) {
-                                engine.generate(
+                                engine.generateDetailed(
                                     prompt = request,
                                     maxTokens = 256
                                 )
                             }
 
-                            if (generated.startsWith("Ошибка")) {
-                                errorMessage = generated
-                            } else if (generated.isBlank()) {
+                            if (generated.text.startsWith("Ошибка")) {
+                                errorMessage = generated.text
+                            } else if (generated.text.isBlank()) {
                                 errorMessage =
                                     "Модель вернула пустой ответ."
+                                generationMetrics = generated
                             } else {
-                                response = generated.trim()
+                                response = generated.text.trim()
+                                generationMetrics = generated
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -182,6 +188,73 @@ internal fun ArgusGenerationTestCard(
                 response,
                 color = white,
                 fontSize = 14.sp
+            )
+        }
+
+        generationMetrics?.takeIf {
+            it.generatedTokens != null
+        }?.let { metrics ->
+            val generatedTokens = metrics.generatedTokens ?: 0
+            val generationMs = metrics.generationDurationMs ?: 0L
+
+            val tokensPerSecond = if (generationMs > 0L) {
+                generatedTokens * 1000.0 / generationMs
+            } else {
+                null
+            }
+
+            val speedText = tokensPerSecond?.let {
+                String.format(java.util.Locale.US, "%.2f", it)
+            } ?: "—"
+
+            Text(
+                "ПРОИЗВОДИТЕЛЬНОСТЬ",
+                color = cyan,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                "Вход: ${metrics.promptTokens ?: 0} токенов",
+                color = white,
+                fontSize = 12.sp
+            )
+
+            Text(
+                "Токенизация: ${metrics.tokenizationDurationMs ?: 0} мс",
+                color = muted,
+                fontSize = 12.sp
+            )
+
+            Text(
+                "Обработка входа: " +
+                    "${metrics.promptProcessingDurationMs ?: 0} мс",
+                color = muted,
+                fontSize = 12.sp
+            )
+
+            Text(
+                "Выход: $generatedTokens токенов",
+                color = white,
+                fontSize = 12.sp
+            )
+
+            Text(
+                "Генерация: $generationMs мс",
+                color = muted,
+                fontSize = 12.sp
+            )
+
+            Text(
+                "Скорость: $speedText токенов/с",
+                color = cyan,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+
+            Text(
+                "Общее время: ${metrics.durationMs} мс",
+                color = muted,
+                fontSize = 12.sp
             )
         }
     }

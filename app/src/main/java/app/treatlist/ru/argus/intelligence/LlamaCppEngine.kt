@@ -49,6 +49,16 @@ class LlamaCppEngine {
         prompt: String,
         maxTokens: Int = 128
     ): String {
+        return generateDetailed(prompt, maxTokens).text
+    }
+
+    /**
+     * Генерирует ответ и возвращает измеренные показатели производительности.
+     */
+    fun generateDetailed(
+        prompt: String,
+        maxTokens: Int = 128
+    ): ArgusGenerationResult {
         require(prompt.isNotBlank()) {
             "Запрос не должен быть пустым"
         }
@@ -81,7 +91,57 @@ class LlamaCppEngine {
             append("<|im_start|>assistant\n")
         }
 
-        return nativeGenerate(chatPrompt, maxTokens)
+        val startedAt = System.nanoTime()
+        val rawResult = nativeGenerate(chatPrompt, maxTokens)
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+
+        val marker = "\u001EARGUS_METRICS|"
+        val markerIndex = rawResult.lastIndexOf(marker)
+
+        // Ошибки JNI пока возвращаются обычной строкой без блока метрик.
+        if (markerIndex < 0) {
+            return ArgusGenerationResult(
+                text = rawResult,
+                durationMs = elapsedMs
+            )
+        }
+
+        val fields = rawResult
+            .substring(markerIndex + marker.length)
+            .removeSuffix("\u001E")
+            .split('|')
+
+        check(fields.size == 6) {
+            "Некорректный блок метрик нативной генерации"
+        }
+
+        val promptTokens = fields[0].toIntOrNull()
+            ?: error("Некорректное количество входных токенов")
+
+        val generatedTokens = fields[1].toIntOrNull()
+            ?: error("Некорректное количество выходных токенов")
+
+        val tokenizationMs = fields[2].toLongOrNull()
+            ?: error("Некорректное время токенизации")
+
+        val promptProcessingMs = fields[3].toLongOrNull()
+            ?: error("Некорректное время обработки входа")
+
+        val generationMs = fields[4].toLongOrNull()
+            ?: error("Некорректное время генерации")
+
+        val totalMs = fields[5].toLongOrNull()
+            ?: error("Некорректное общее время")
+
+        return ArgusGenerationResult(
+            text = rawResult.substring(0, markerIndex).removeSuffix("\n"),
+            promptTokens = promptTokens,
+            generatedTokens = generatedTokens,
+            durationMs = totalMs,
+            tokenizationDurationMs = tokenizationMs,
+            promptProcessingDurationMs = promptProcessingMs,
+            generationDurationMs = generationMs
+        )
     }
 
     fun isModelLoaded(): Boolean {

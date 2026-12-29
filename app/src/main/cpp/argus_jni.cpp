@@ -2,6 +2,7 @@
 #include <llama.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <mutex>
@@ -336,6 +337,8 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
         jstring prompt,
         jint max_tokens
 ) {
+    const auto total_start = std::chrono::steady_clock::now();
+
     if (prompt == nullptr) {
         return make_string(env, "Ошибка: запрос не задан");
     }
@@ -380,6 +383,8 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
     if (vocab == nullptr) {
         return make_string(env, "Ошибка: словарь модели недоступен");
     }
+
+    const auto tokenization_start = std::chrono::steady_clock::now();
 
     // Первый вызов определяет необходимое количество токенов.
     const int32_t token_count_result = llama_tokenize(
@@ -430,6 +435,12 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
 
     prompt_tokens.resize(static_cast<size_t>(actual_tokens));
 
+    const auto tokenization_end = std::chrono::steady_clock::now();
+    const int64_t tokenization_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            tokenization_end - tokenization_start
+        ).count();
+
     const int32_t prompt_token_count =
         static_cast<int32_t>(prompt_tokens.size());
 
@@ -444,6 +455,9 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
         static_cast<int32_t>(max_tokens),
         g_context_size - prompt_token_count
     );
+
+    const auto prompt_processing_start =
+        std::chrono::steady_clock::now();
 
     // Каждый тестовый запрос пока независим от предыдущего.
     llama_memory_t memory = llama_get_memory(g_context);
@@ -480,13 +494,22 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
         }
     }
 
+    const auto prompt_processing_end = std::chrono::steady_clock::now();
+    const int64_t prompt_processing_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            prompt_processing_end - prompt_processing_start
+        ).count();
+
     const int32_t vocab_size = llama_vocab_n_tokens(vocab);
 
     if (vocab_size <= 0) {
         return make_string(env, "Ошибка: некорректный размер словаря");
     }
 
+    const auto generation_start = std::chrono::steady_clock::now();
+
     std::string generated_text;
+    int32_t generated_token_count = 0;
 
     for (int32_t generated = 0;
          generated < generation_limit;
@@ -511,6 +534,8 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
         if (llama_vocab_is_eog(vocab, next_token)) {
             break;
         }
+
+        ++generated_token_count;
 
         // Преобразуем токен в текст.
         std::vector<char> piece_buffer(256);
@@ -585,5 +610,30 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
         }
     }
 
-    return make_utf8_string(env, generated_text);
+    const auto generation_end = std::chrono::steady_clock::now();
+    const auto total_end = std::chrono::steady_clock::now();
+
+    const int64_t generation_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            generation_end - generation_start
+        ).count();
+
+    const int64_t total_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            total_end - total_start
+        ).count();
+
+    // Служебные показатели передаются отдельно от текста ответа.
+    std::string result = generated_text;
+    result += "\n";
+    result += "\x1E" "ARGUS_METRICS|";
+    result += std::to_string(prompt_token_count) + "|";
+    result += std::to_string(generated_token_count) + "|";
+    result += std::to_string(tokenization_ms) + "|";
+    result += std::to_string(prompt_processing_ms) + "|";
+    result += std::to_string(generation_ms) + "|";
+    result += std::to_string(total_ms);
+    result += "\x1E";
+
+    return make_utf8_string(env, result);
 }
