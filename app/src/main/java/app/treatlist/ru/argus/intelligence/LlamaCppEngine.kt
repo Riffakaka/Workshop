@@ -218,7 +218,7 @@ class LlamaCppEngine {
 
         if (markerIndex < 0) {
             return ArgusGenerationResult(
-                text = rawResult,
+                text = ArgusOutputSanitizer.sanitize(rawResult),
                 durationMs = elapsedMs
             )
         }
@@ -251,7 +251,9 @@ class LlamaCppEngine {
             ?: error("Некорректное общее время")
 
         return ArgusGenerationResult(
-            text = rawResult.substring(0, markerIndex).removeSuffix("\n"),
+            text = ArgusOutputSanitizer.sanitize(
+                rawResult.substring(0, markerIndex).removeSuffix("\n")
+            ),
             promptTokens = promptTokens,
             generatedTokens = generatedTokens,
             durationMs = totalMs,
