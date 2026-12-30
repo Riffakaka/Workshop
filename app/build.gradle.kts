@@ -5,6 +5,22 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        create("argusRelease") {
+            val keystorePath = System.getenv("ARGUS_RELEASE_KEYSTORE_PATH")
+
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ARGUS_RELEASE_STORE_PASSWORD")
+                    ?: error("Missing ARGUS_RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("ARGUS_RELEASE_KEY_ALIAS")
+                    ?: error("Missing ARGUS_RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("ARGUS_RELEASE_KEY_PASSWORD")
+                    ?: error("Missing ARGUS_RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     ndkVersion = "27.0.12077973"
     namespace = "app.treatlist.ru"
     compileSdk = 35
@@ -37,9 +53,9 @@ android {
 
     buildTypes {
         getByName("release") {
-            // Подписываем тестовый Release тем же ключом,
-            // что и Debug, чтобы APK можно было обновлять поверх.
-            signingConfig = signingConfigs.getByName("debug")
+            // Отдельный пакет АРГУСа с постоянной подписью.
+            applicationIdSuffix = ".release"
+            signingConfig = signingConfigs.getByName("argusRelease")
             isMinifyEnabled = false
         }
     }

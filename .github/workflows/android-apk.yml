@@ -43,7 +43,21 @@ jobs:
       - name: Run unit tests for both variants
         run: gradle --no-daemon testStableDebugUnitTest testDevDebugUnitTest
 
+      - name: Prepare Argus release signing key
+        env:
+          ARGUS_RELEASE_KEYSTORE_BASE64: ${{ secrets.ARGUS_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ARGUS_RELEASE_KEYSTORE_BASE64"
+          printf '%s' "$ARGUS_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/argus-release.jks"
+          test -s "$RUNNER_TEMP/argus-release.jks"
+          chmod 600 "$RUNNER_TEMP/argus-release.jks"
+
       - name: Build both APK variants
+        env:
+          ARGUS_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/argus-release.jks
+          ARGUS_RELEASE_STORE_PASSWORD: ${{ secrets.ARGUS_RELEASE_STORE_PASSWORD }}
+          ARGUS_RELEASE_KEY_PASSWORD: ${{ secrets.ARGUS_RELEASE_KEY_PASSWORD }}
+          ARGUS_RELEASE_KEY_ALIAS: ${{ secrets.ARGUS_RELEASE_KEY_ALIAS }}
         run: gradle --no-daemon assembleStableDebug assembleDevDebug assembleDevRelease
 
       - name: Upload stable APK
