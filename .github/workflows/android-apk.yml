@@ -44,7 +44,7 @@ jobs:
         run: gradle --no-daemon testStableDebugUnitTest testDevDebugUnitTest
 
       - name: Build both APK variants
-        run: gradle --no-daemon assembleStableDebug assembleDevDebug
+        run: gradle --no-daemon assembleStableDebug assembleDevDebug assembleDevRelease
 
       - name: Upload stable APK
         uses: actions/upload-artifact@v4
@@ -58,4 +58,11 @@ jobs:
         with:
           name: masterskaya-test-apk
           path: app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          if-no-files-found: error
+
+      - name: Upload optimized Argus APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: masterskaya-argus-release-apk
+          path: app/build/outputs/apk/dev/release/app-dev-release.apk
           if-no-files-found: error

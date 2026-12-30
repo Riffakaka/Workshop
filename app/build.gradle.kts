@@ -35,6 +35,15 @@ android {
         }
     }
 
+    buildTypes {
+        getByName("release") {
+            // Подписываем тестовый Release тем же ключом,
+            // что и Debug, чтобы APK можно было обновлять поверх.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
