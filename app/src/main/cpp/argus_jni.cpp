@@ -637,3 +637,98 @@ Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGenerate(
 
     return make_utf8_string(env, result);
 }
+
+/**
+ * Подсчитывает количество токенов в готовом ChatML-запросе.
+ *
+ * Использует словарь загруженной модели и те же параметры
+ * токенизации, что и nativeGenerate.
+ *
+ * -1 означает ошибку подсчёта.
+ */
+extern "C"
+JNIEXPORT jint JNICALL
+Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeTokenCount(
+        JNIEnv * env,
+        jobject /* thiz */,
+        jstring prompt
+) {
+    if (prompt == nullptr) {
+        return -1;
+    }
+
+    const char * prompt_chars =
+        env->GetStringUTFChars(prompt, nullptr);
+
+    if (prompt_chars == nullptr) {
+        return -1;
+    }
+
+    const std::string prompt_text(prompt_chars);
+    env->ReleaseStringUTFChars(prompt, prompt_chars);
+
+    if (prompt_text.empty() ||
+        prompt_text.size() >
+            static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
+        return -1;
+    }
+
+    std::lock_guard<std::mutex> lock(g_model_mutex);
+
+    if (g_model == nullptr || g_context == nullptr) {
+        return -1;
+    }
+
+    const llama_vocab * vocab = llama_model_get_vocab(g_model);
+
+    if (vocab == nullptr) {
+        return -1;
+    }
+
+    const int32_t result = llama_tokenize(
+        vocab,
+        prompt_text.c_str(),
+        static_cast<int32_t>(prompt_text.size()),
+        nullptr,
+        0,
+        true,
+        true
+    );
+
+    if (result == std::numeric_limits<int32_t>::min()) {
+        return -1;
+    }
+
+    const int64_t token_count = result < 0
+        ? -static_cast<int64_t>(result)
+        : static_cast<int64_t>(result);
+
+    if (token_count <= 0 ||
+        token_count > std::numeric_limits<jint>::max()) {
+        return -1;
+    }
+
+    return static_cast<jint>(token_count);
+}
+
+
+/**
+ * Возвращает размер контекста реально загруженной модели.
+ *
+ * Источник истины — нативное состояние llama.cpp,
+ * а не состояние отдельного Kotlin-объекта.
+ */
+extern "C"
+JNIEXPORT jint JNICALL
+Java_app_treatlist_ru_argus_intelligence_LlamaCppEngine_nativeGetContextSize(
+        JNIEnv * /* env */,
+        jobject /* thiz */
+) {
+    std::lock_guard<std::mutex> lock(g_model_mutex);
+
+    if (g_model == nullptr || g_context == nullptr) {
+        return 0;
+    }
+
+    return static_cast<jint>(g_context_size);
+}

@@ -13,8 +13,8 @@ class LlamaCppEngine {
 
     /**
      * Загружает GGUF и создаёт контекст модели.
-     * Возвращает сообщение о результате.
      */
+    @Synchronized
     fun loadModel(
         modelFile: File,
         contextSize: Int = 2048,
@@ -41,9 +41,7 @@ class LlamaCppEngine {
     }
 
     /**
-     * Генерирует ответ локальной языковой моделью.
-     *
-     * maxTokens ограничивает длину ответа.
+     * Генерирует независимый ответ на один запрос.
      */
     fun generate(
         prompt: String,
@@ -53,8 +51,9 @@ class LlamaCppEngine {
     }
 
     /**
-     * Генерирует ответ и возвращает измеренные показатели производительности.
+     * Генерация одного запроса без истории диалога.
      */
+    @Synchronized
     fun generateDetailed(
         prompt: String,
         maxTokens: Int = 128
@@ -63,15 +62,100 @@ class LlamaCppEngine {
             "Запрос не должен быть пустым"
         }
 
-        require(maxTokens in 1..512) {
-            "Лимит генерации должен быть от 1 до 512 токенов"
+        validateGenerationLimit(maxTokens)
+
+        val messages = listOf(
+            ArgusConversationMessage(
+                role = ArgusConversationRole.USER,
+                content = prompt.trim()
+            )
+        )
+
+        return generateDetailed(messages, maxTokens)
+    }
+
+    /**
+     * Генерирует ответ с учётом истории диалога.
+     *
+     * Старые завершённые обмены удаляются из передаваемого
+     * контекста, если история не помещается в доступное окно.
+     * Последнее сообщение пользователя сохраняется обязательно.
+     */
+    @Synchronized
+    fun generateDetailed(
+        messages: List<ArgusConversationMessage>,
+        maxTokens: Int = 128
+    ): ArgusGenerationResult {
+        require(messages.isNotEmpty()) {
+            "История диалога не должна быть пустой"
         }
+
+        require(messages.last().role == ArgusConversationRole.USER) {
+            "Последним сообщением должен быть запрос пользователя"
+        }
+
+        validateGenerationLimit(maxTokens)
 
         check(nativeIsModelLoaded()) {
             "Сначала загрузите языковую модель"
         }
 
-        val chatPrompt = buildString {
+        val contextSize = nativeGetContextSize()
+        check(contextSize > 0) {
+            "Неизвестен размер контекста загруженной модели"
+        }
+
+        require(maxTokens < contextSize) {
+            "Лимит ответа превышает доступный контекст"
+        }
+
+        val retainedMessages = messages.toMutableList()
+
+        while (true) {
+            val chatPrompt = buildChatPrompt(retainedMessages)
+            val promptTokens = nativeTokenCount(chatPrompt)
+
+            check(promptTokens >= 0) {
+                "Не удалось определить количество токенов запроса"
+            }
+
+            if (promptTokens + maxTokens <= contextSize) {
+                return generatePromptDetailed(chatPrompt, maxTokens)
+            }
+
+            // Удаляем старейшую завершённую пару USER + ASSISTANT.
+            val firstUserIndex = retainedMessages.indexOfFirst {
+                it.role == ArgusConversationRole.USER
+            }
+
+            val nextMessageIndex = firstUserIndex + 1
+
+            val hasOldExchange =
+                firstUserIndex >= 0 &&
+                    nextMessageIndex < retainedMessages.lastIndex &&
+                    retainedMessages[nextMessageIndex].role ==
+                    ArgusConversationRole.ASSISTANT
+
+            if (!hasOldExchange) {
+                error(
+                    "Текущий запрос не помещается в контекст модели " +
+                        "даже без старых сообщений. Уменьшите текст " +
+                        "или лимит генерации."
+                )
+            }
+
+            retainedMessages.removeAt(firstUserIndex)
+            retainedMessages.removeAt(firstUserIndex)
+        }
+    }
+
+    /**
+     * Формирует ChatML-последовательность для Qwen3.
+     */
+    private fun buildChatPrompt(
+        messages: List<ArgusConversationMessage>
+    ): String {
+        return buildString {
             append("<|im_start|>system\n")
             append(
                 "Ты — локальная языковая модель, работающая в составе " +
@@ -83,12 +167,46 @@ class LlamaCppEngine {
             )
             append("<|im_end|>\n")
 
-            append("<|im_start|>user\n")
-            append(prompt)
-            append(" /no_think")
-            append("\n<|im_end|>\n")
+            for (message in messages) {
+                when (message.role) {
+                    ArgusConversationRole.USER -> {
+                        append("<|im_start|>user\n")
+                        append(message.content)
+                        append(" /no_think")
+                        append("\n<|im_end|>\n")
+                    }
+
+                    ArgusConversationRole.ASSISTANT -> {
+                        append("<|im_start|>assistant\n")
+                        append(message.content)
+                        append("<|im_end|>\n")
+                    }
+                }
+            }
 
             append("<|im_start|>assistant\n")
+        }
+    }
+
+    /**
+     * Общая проверка ограничения длины генерации.
+     */
+    private fun validateGenerationLimit(maxTokens: Int) {
+        require(maxTokens in 1..512) {
+            "Лимит генерации должен быть от 1 до 512 токенов"
+        }
+    }
+
+    /**
+     * Выполняет генерацию готового ChatML-запроса
+     * и разбирает показатели производительности.
+     */
+    private fun generatePromptDetailed(
+        chatPrompt: String,
+        maxTokens: Int
+    ): ArgusGenerationResult {
+        check(nativeIsModelLoaded()) {
+            "Сначала загрузите языковую модель"
         }
 
         val startedAt = System.nanoTime()
@@ -98,7 +216,6 @@ class LlamaCppEngine {
         val marker = "\u001EARGUS_METRICS|"
         val markerIndex = rawResult.lastIndexOf(marker)
 
-        // Ошибки JNI пока возвращаются обычной строкой без блока метрик.
         if (markerIndex < 0) {
             return ArgusGenerationResult(
                 text = rawResult,
@@ -144,10 +261,12 @@ class LlamaCppEngine {
         )
     }
 
+    @Synchronized
     fun isModelLoaded(): Boolean {
         return nativeIsModelLoaded()
     }
 
+    @Synchronized
     fun unloadModel() {
         nativeUnloadModel()
     }
@@ -164,6 +283,12 @@ class LlamaCppEngine {
         prompt: String,
         maxTokens: Int
     ): String
+
+    private external fun nativeTokenCount(
+        prompt: String
+    ): Int
+
+    private external fun nativeGetContextSize(): Int
 
     private external fun nativeIsModelLoaded(): Boolean
 

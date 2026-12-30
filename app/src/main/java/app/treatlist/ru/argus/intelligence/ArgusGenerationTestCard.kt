@@ -32,6 +32,13 @@ internal fun ArgusGenerationTestCard(
     onGeneratingChanged: (Boolean) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val conversation = remember(engine) {
+        ArgusConversation(engine)
+    }
+
+    var conversationHistory by remember {
+        mutableStateOf<List<ArgusConversationMessage>>(emptyList())
+    }
 
     var prompt by remember {
         mutableStateOf(
@@ -40,7 +47,6 @@ internal fun ArgusGenerationTestCard(
         )
     }
 
-    var response by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var generationMetrics by remember {
         mutableStateOf<ArgusGenerationResult?>(null)
@@ -92,7 +98,6 @@ internal fun ArgusGenerationTestCard(
                 ) {
                     generating = true
                     onGeneratingChanged(true)
-                    response = ""
                     errorMessage = null
                     generationMetrics = null
 
@@ -101,8 +106,8 @@ internal fun ArgusGenerationTestCard(
                     scope.launch {
                         try {
                             val generated = withContext(Dispatchers.IO) {
-                                engine.generateDetailed(
-                                    prompt = request,
+                                conversation.generate(
+                                    userMessage = request,
                                     maxTokens = 256
                                 )
                             }
@@ -114,7 +119,7 @@ internal fun ArgusGenerationTestCard(
                                     "Модель вернула пустой ответ."
                                 generationMetrics = generated
                             } else {
-                                response = generated.text.trim()
+                                conversationHistory = conversation.snapshot()
                                 generationMetrics = generated
                             }
                         } catch (cancelled: CancellationException) {
@@ -177,18 +182,50 @@ internal fun ArgusGenerationTestCard(
             )
         }
 
-        if (response.isNotBlank()) {
+        if (conversationHistory.isNotEmpty()) {
             Text(
-                "ОТВЕТ ЛОКАЛЬНОЙ МОДЕЛИ",
+                "ИСТОРИЯ ДИАЛОГА",
                 color = cyan,
                 fontWeight = FontWeight.Bold
             )
 
-            Text(
-                response,
-                color = white,
-                fontSize = 14.sp
-            )
+            conversationHistory.forEach { message ->
+                val isUser =
+                    message.role == ArgusConversationRole.USER
+
+                Text(
+                    if (isUser) "ТЫ" else "АРГУС",
+                    color = if (isUser) muted else cyan,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                )
+
+                Text(
+                    message.content,
+                    color = white,
+                    fontSize = 14.sp
+                )
+            }
+
+            Button(
+                onClick = {
+                    conversation.clear()
+                    conversationHistory = emptyList()
+                    generationMetrics = null
+                    errorMessage = null
+                },
+                enabled = !generating && !modelOperationInProgress,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = darkButton,
+                    contentColor = white
+                )
+            ) {
+                Text(
+                    "НАЧАТЬ НОВЫЙ ДИАЛОГ",
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         generationMetrics?.takeIf {
