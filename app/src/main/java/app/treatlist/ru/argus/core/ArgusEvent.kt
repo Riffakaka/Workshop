@@ -44,6 +44,29 @@ data class UserRequestReceived(
 ) : ArgusEvent
 
 /**
+ * Завершённый обмен репликами в диалоге АРГУСа.
+ */
+data class ArgusConversationTurnRecorded(
+    override val eventId: String,
+    override val occurredAt: Long,
+    val conversationId: String,
+    val userMessage: String,
+    val assistantMessage: String,
+    override val source: ArgusEventSource = ArgusEventSource.INTELLIGENCE
+) : ArgusEvent
+
+/**
+ * Пользователь начал новый диалог.
+ * Предыдущие записи остаются в неизменяемом журнале.
+ */
+data class ArgusConversationReset(
+    override val eventId: String,
+    override val occurredAt: Long,
+    val conversationId: String,
+    override val source: ArgusEventSource = ArgusEventSource.USER
+) : ArgusEvent
+
+/**
  * В Мастерской произошло изменение.
  */
 data class WorkshopStateChanged(

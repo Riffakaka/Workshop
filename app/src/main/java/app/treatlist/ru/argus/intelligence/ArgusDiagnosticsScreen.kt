@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.treatlist.ru.argus.storage.ArgusEventLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,6 +35,9 @@ internal fun ArgusDiagnosticsScreen(
     val scope = rememberCoroutineScope()
 
     val engine = remember { LlamaCppEngine() }
+    val eventLog = remember(context) {
+        ArgusEventLog(context)
+    }
     val modelFile = remember(context) {
         ArgusModelStorage.modelFile(context)
     }
@@ -262,6 +266,7 @@ internal fun ArgusDiagnosticsScreen(
 
         ArgusGenerationTestCard(
             engine = engine,
+            eventLog = eventLog,
             modelLoaded = modelLoaded,
             modelOperationInProgress = modelLoading || modelGenerating,
             onGeneratingChanged = { generating ->

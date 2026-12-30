@@ -9,6 +9,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.treatlist.ru.argus.storage.ArgusEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,17 +29,24 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ArgusGenerationTestCard(
     engine: LlamaCppEngine,
+    eventLog: ArgusEventLog,
     modelLoaded: Boolean,
     modelOperationInProgress: Boolean,
     onGeneratingChanged: (Boolean) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val conversation = remember(engine) {
-        ArgusConversation(engine)
+    val conversation = remember(engine, eventLog) {
+        ArgusConversation(engine, eventLog)
     }
 
     var conversationHistory by remember {
         mutableStateOf<List<ArgusConversationMessage>>(emptyList())
+    }
+    var conversationReady by remember(conversation) {
+        mutableStateOf(false)
+    }
+    var clearingConversation by remember {
+        mutableStateOf(false)
     }
 
     var prompt by remember {
@@ -52,6 +61,23 @@ internal fun ArgusGenerationTestCard(
         mutableStateOf<ArgusGenerationResult?>(null)
     }
     var generating by remember { mutableStateOf(false) }
+
+    // Не разрешаем отправлять запросы, пока память не восстановлена.
+    LaunchedEffect(conversation) {
+        try {
+            withContext(Dispatchers.IO) {
+                conversation.restore()
+            }
+            conversationHistory = conversation.snapshot()
+            conversationReady = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage =
+                "Не удалось восстановить память АРГУСа: " +
+                    (error.message ?: error::class.java.simpleName)
+        }
+    }
 
     val cyan = Color(0xFF70F6FF)
     val white = Color(0xFFF3EFFF)
@@ -92,6 +118,8 @@ internal fun ArgusGenerationTestCard(
             onClick = {
                 if (
                     modelLoaded &&
+                    conversationReady &&
+                    !clearingConversation &&
                     !modelOperationInProgress &&
                     !generating &&
                     prompt.isNotBlank()
@@ -137,6 +165,8 @@ internal fun ArgusGenerationTestCard(
                 }
             },
             enabled = modelLoaded &&
+                conversationReady &&
+                !clearingConversation &&
                 !modelOperationInProgress &&
                 !generating &&
                 prompt.isNotBlank(),
@@ -150,6 +180,8 @@ internal fun ArgusGenerationTestCard(
         ) {
             Text(
                 when {
+                    !conversationReady -> "ВОССТАНОВЛЕНИЕ ИСТОРИИ ПАМЯТИ..."
+                    clearingConversation -> "СОЗДАНИЕ НОВОГО ДИАЛОГА..."
                     generating -> "МОДЕЛЬ ГЕНЕРИРУЕТ ОТВЕТ..."
                     modelOperationInProgress -> "ВЫПОЛНЯЕТСЯ ДРУГАЯ ОПЕРАЦИЯ"
                     !modelLoaded -> "СНАЧАЛА ЗАГРУЗИТЕ МОДЕЛЬ"
@@ -209,12 +241,39 @@ internal fun ArgusGenerationTestCard(
 
             Button(
                 onClick = {
-                    conversation.clear()
-                    conversationHistory = emptyList()
-                    generationMetrics = null
-                    errorMessage = null
+                    if (
+                        !generating &&
+                        !clearingConversation &&
+                        !modelOperationInProgress
+                    ) {
+                        clearingConversation = true
+
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    conversation.clear()
+                                }
+
+                                conversationHistory = emptyList()
+                                generationMetrics = null
+                                errorMessage = null
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                errorMessage =
+                                    "Не удалось начать новый диалог: " +
+                                        (error.message
+                                            ?: error::class.java.simpleName)
+                            } finally {
+                                clearingConversation = false
+                            }
+                        }
+                    }
                 },
-                enabled = !generating && !modelOperationInProgress,
+                enabled = conversationReady &&
+                    !generating &&
+                    !clearingConversation &&
+                    !modelOperationInProgress,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = darkButton,
@@ -222,7 +281,11 @@ internal fun ArgusGenerationTestCard(
                 )
             ) {
                 Text(
-                    "НАЧАТЬ НОВЫЙ ДИАЛОГ",
+                    if (clearingConversation) {
+                        "СОЗДАНИЕ НОВОГО ДИАЛОГА..."
+                    } else {
+                        "НАЧАТЬ НОВЫЙ ДИАЛОГ"
+                    },
                     fontWeight = FontWeight.Bold
                 )
             }

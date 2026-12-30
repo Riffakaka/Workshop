@@ -8,6 +8,8 @@ import app.treatlist.ru.argus.core.ResearchCommand
 import app.treatlist.ru.argus.core.UserCommunicationCommand
 import app.treatlist.ru.argus.core.WorkshopChangeCommand
 import app.treatlist.ru.argus.core.ArgusEvent
+import app.treatlist.ru.argus.core.ArgusConversationReset
+import app.treatlist.ru.argus.core.ArgusConversationTurnRecorded
 import app.treatlist.ru.argus.core.ArgusEventSink
 import app.treatlist.ru.argus.core.ArgusResult
 import app.treatlist.ru.argus.core.ArgusStarted
@@ -35,6 +37,15 @@ data class ArgusLogReadResult(
     val hasMalformedRecords: Boolean
         get() = malformedLineNumbers.isNotEmpty()
 }
+
+/**
+ * Один восстановленный обмен репликами.
+ */
+data class ArgusConversationTurnRecord(
+    val occurredAt: Long,
+    val userMessage: String,
+    val assistantMessage: String
+)
 
 /**
  * Постоянный журнал событий АРГУСа.
@@ -70,6 +81,18 @@ class ArgusEventLog(context: Context) : ArgusEventSink {
             is UserRequestReceived -> {
                 record.put("eventType", "USER_REQUEST_RECEIVED")
                 record.put("request", event.request)
+            }
+
+            is ArgusConversationTurnRecorded -> {
+                record.put("eventType", "ARGUS_CONVERSATION_TURN_RECORDED")
+                record.put("conversationId", event.conversationId)
+                record.put("userMessage", event.userMessage)
+                record.put("assistantMessage", event.assistantMessage)
+            }
+
+            is ArgusConversationReset -> {
+                record.put("eventType", "ARGUS_CONVERSATION_RESET")
+                record.put("conversationId", event.conversationId)
             }
 
             is WorkshopStateChanged -> {
@@ -179,6 +202,62 @@ class ArgusEventLog(context: Context) : ArgusEventSink {
         }
 
         appendRecord(record)
+    }
+
+    /**
+     * Восстанавливает активную историю диалога.
+     *
+     * Берёт только записи после последнего события сброса
+     * указанного диалога. Исходный журнал не изменяется.
+     */
+    suspend fun readConversationTurns(
+        conversationId: String
+    ): List<ArgusConversationTurnRecord> {
+        require(conversationId.isNotBlank()) {
+            "Идентификатор диалога не может быть пустым."
+        }
+
+        val log = readRecords()
+
+        val lastResetIndex = log.records.indexOfLast { record ->
+            record.optInt("schemaVersion", -1) == SCHEMA_VERSION &&
+                record.optString("recordType") == "EVENT" &&
+                record.optString("eventType") == "ARGUS_CONVERSATION_RESET" &&
+                record.optString("conversationId") == conversationId
+        }
+
+        return log.records.mapIndexedNotNull { index, record ->
+            if (index <= lastResetIndex) {
+                return@mapIndexedNotNull null
+            }
+
+            val isConversationTurn =
+                record.optInt("schemaVersion", -1) == SCHEMA_VERSION &&
+                    record.optString("recordType") == "EVENT" &&
+                    record.optString("eventType") ==
+                    "ARGUS_CONVERSATION_TURN_RECORDED" &&
+                    record.optString("conversationId") == conversationId
+
+            if (!isConversationTurn) {
+                return@mapIndexedNotNull null
+            }
+
+            val userMessage = record.optString("userMessage")
+            val assistantMessage = record.optString("assistantMessage")
+
+            if (userMessage.isBlank() || assistantMessage.isBlank()) {
+                return@mapIndexedNotNull null
+            }
+
+            ArgusConversationTurnRecord(
+                occurredAt = record.optLong(
+                    "occurredAt",
+                    record.optLong("loggedAt")
+                ),
+                userMessage = userMessage,
+                assistantMessage = assistantMessage
+            )
+        }
     }
 
     /**

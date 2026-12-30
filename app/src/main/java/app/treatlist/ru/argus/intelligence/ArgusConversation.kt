@@ -1,5 +1,12 @@
 package app.treatlist.ru.argus.intelligence
 
+import app.treatlist.ru.argus.core.ArgusConversationReset
+import app.treatlist.ru.argus.core.ArgusConversationTurnRecorded
+import app.treatlist.ru.argus.core.ArgusEventSource
+import app.treatlist.ru.argus.storage.ArgusEventLog
+import kotlinx.coroutines.sync.Mutex
+import java.util.UUID
+
 /**
  * Роль сообщения внутри диалога.
  */
@@ -17,23 +24,57 @@ data class ArgusConversationMessage(
 )
 
 /**
- * Управляет историей текущего диалога АРГУСа.
+ * Управляет активной историей диалога АРГУСа.
  *
- * История хранится в оперативной памяти.
- * В модель передаётся вся доступная история,
- * а ограничением контекста занимается языковой движок.
+ * История восстанавливается из постоянного журнала событий.
+ * Завершённые обмены записываются в журнал целиком.
+ * Начало нового диалога не удаляет старые записи.
  */
 class ArgusConversation(
-    private val engine: LlamaCppEngine
+    private val engine: LlamaCppEngine,
+    private val eventLog: ArgusEventLog,
+    private val conversationId: String = DEFAULT_CONVERSATION_ID
 ) {
 
     private val history = mutableListOf<ArgusConversationMessage>()
+    private val mutex = Mutex()
 
     /**
-     * Отправляет сообщение и сохраняет успешный ответ.
+     * Восстанавливает активную историю после запуска приложения.
      */
-    @Synchronized
-    fun generate(
+    suspend fun restore() {
+        mutex.lock()
+        try {
+            val turns = eventLog.readConversationTurns(conversationId)
+
+            synchronized(history) {
+                history.clear()
+
+                turns.forEach { turn ->
+                    history.add(
+                        ArgusConversationMessage(
+                            ArgusConversationRole.USER,
+                            turn.userMessage
+                        )
+                    )
+                    history.add(
+                        ArgusConversationMessage(
+                            ArgusConversationRole.ASSISTANT,
+                            turn.assistantMessage
+                        )
+                    )
+                }
+            }
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    /**
+     * Генерирует ответ с учётом предыдущих реплик
+     * и сохраняет завершённый обмен в журнале.
+     */
+    suspend fun generate(
         userMessage: String,
         maxTokens: Int = 256
     ): ArgusGenerationResult {
@@ -41,48 +82,88 @@ class ArgusConversation(
             "Сообщение не должно быть пустым"
         }
 
-        val userEntry = ArgusConversationMessage(
-            role = ArgusConversationRole.USER,
-            content = userMessage.trim()
-        )
+        mutex.lock()
+        try {
+            val userEntry = ArgusConversationMessage(
+                role = ArgusConversationRole.USER,
+                content = userMessage.trim()
+            )
 
-        val pendingHistory = history.toList() + userEntry
+            val pendingHistory = synchronized(history) {
+                history.toList()
+            } + userEntry
 
-        val result = engine.generateDetailed(
-            messages = pendingHistory,
-            maxTokens = maxTokens
-        )
+            val result = engine.generateDetailed(
+                messages = pendingHistory,
+                maxTokens = maxTokens
+            )
 
-        val answer = result.text.trim()
+            val answer = result.text.trim()
 
-        // Не записываем ошибки и пустые ответы в историю.
-        if (answer.isNotBlank() && !answer.startsWith("Ошибка")) {
-            history.add(userEntry)
+            // Ошибки и пустые ответы не считаются завершённым обменом.
+            if (answer.isNotBlank() && !answer.startsWith("Ошибка")) {
+                eventLog.recordEvent(
+                    ArgusConversationTurnRecorded(
+                        eventId = UUID.randomUUID().toString(),
+                        occurredAt = System.currentTimeMillis(),
+                        conversationId = conversationId,
+                        userMessage = userEntry.content,
+                        assistantMessage = answer,
+                        source = ArgusEventSource.INTELLIGENCE
+                    )
+                )
 
-            history.add(
-                ArgusConversationMessage(
-                    role = ArgusConversationRole.ASSISTANT,
-                    content = answer
+                synchronized(history) {
+                    history.add(userEntry)
+                    history.add(
+                        ArgusConversationMessage(
+                            role = ArgusConversationRole.ASSISTANT,
+                            content = answer
+                        )
+                    )
+                }
+            }
+
+            return result
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    /**
+     * Возвращает безопасную копию текущей истории.
+     */
+    fun snapshot(): List<ArgusConversationMessage> {
+        return synchronized(history) {
+            history.toList()
+        }
+    }
+
+    /**
+     * Начинает новую активную беседу.
+     * Старые записи остаются в журнале.
+     */
+    suspend fun clear() {
+        mutex.lock()
+        try {
+            eventLog.recordEvent(
+                ArgusConversationReset(
+                    eventId = UUID.randomUUID().toString(),
+                    occurredAt = System.currentTimeMillis(),
+                    conversationId = conversationId,
+                    source = ArgusEventSource.USER
                 )
             )
+
+            synchronized(history) {
+                history.clear()
+            }
+        } finally {
+            mutex.unlock()
         }
-
-        return result
     }
 
-    /**
-     * Возвращает безопасную копию истории.
-     */
-    @Synchronized
-    fun snapshot(): List<ArgusConversationMessage> {
-        return history.toList()
-    }
-
-    /**
-     * Начинает новый диалог.
-     */
-    @Synchronized
-    fun clear() {
-        history.clear()
+    companion object {
+        private const val DEFAULT_CONVERSATION_ID = "main"
     }
 }
