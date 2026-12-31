@@ -1031,7 +1031,7 @@ class ArgusMemoryStorageTest {
 
             journal.appendText(
                 """{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","memoryId":"${first.memoryId}","memoryId":"${second.memoryId}"}""" +
-                    "\\n",
+                    "\n",
                 Charsets.UTF_8
             )
 
