@@ -119,6 +119,39 @@ class ArgusMemoryTest {
     }
 
     @Test
+    fun userStatementEvidenceCannotBeReplaced() = runBlocking {
+        val repository = InMemoryMemoryRepository()
+        val memory = ArgusMemory(repository)
+
+        val original = memory.remember(
+            type = ArgusMemoryType.PERSONAL,
+            content = "Пользователь сообщил важный факт.",
+            origin = ArgusMemoryOrigin.USER_STATEMENT,
+            evidence = "Первоначальная формулировка."
+        )
+
+        try {
+            memory.revise(
+                memoryId = original.memoryId,
+                content = "Изменённое содержание.",
+                evidence = "Подменённая формулировка."
+            )
+            fail("Ожидался отказ при замене исходного подтверждения.")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(
+                expected.message.orEmpty().contains("нельзя изменять")
+            )
+        }
+
+        val history = memory.history(original.memoryId)
+        assertEquals(1, history.size)
+        assertEquals(
+            "Первоначальная формулировка.",
+            history.single().evidence
+        )
+    }
+
+    @Test
     fun userStatementEvidenceCannotBeCleared() = runBlocking {
         val repository = InMemoryMemoryRepository()
         val memory = ArgusMemory(repository)

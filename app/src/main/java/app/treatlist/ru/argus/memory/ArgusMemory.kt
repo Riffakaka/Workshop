@@ -135,6 +135,12 @@ class ArgusMemory(
                 current.origin != ArgusMemoryOrigin.USER_STATEMENT) {
                 "Подтверждение прямого высказывания пользователя нельзя удалить."
             }
+            require(
+                current.origin != ArgusMemoryOrigin.USER_STATEMENT ||
+                    evidence == null || evidence.isBlank() || evidence.trim() == current.evidence
+            ) {
+                "Исходное подтверждение прямого высказывания пользователя нельзя изменять."
+            }
 
             val normalizedRelated = normalizeRelated(
                 relatedMemoryIds ?: current.relatedMemoryIds,
