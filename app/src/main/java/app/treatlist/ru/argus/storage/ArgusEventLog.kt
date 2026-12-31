@@ -923,8 +923,13 @@ class ArgusEventLog private constructor(
                             }
 
                             val isMemorySnapshot =
-                                recordTypeFields.singleOrNull()
-                                    ?.decodedValue == "MEMORY_SNAPSHOT"
+                                recordTypeFields.size == 1 &&
+                                    (
+                                        recordTypeFields.single().decodedValue ==
+                                            "MEMORY_SNAPSHOT" ||
+                                            record.optString("recordType") ==
+                                            "MEMORY_SNAPSHOT"
+                                    )
 
                             val hasDuplicateRootFields = rootFields
                                 .groupingBy { it.name }

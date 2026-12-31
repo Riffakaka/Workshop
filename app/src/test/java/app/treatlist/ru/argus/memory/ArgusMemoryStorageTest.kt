@@ -1589,4 +1589,77 @@ class ArgusMemoryStorageTest {
     }
 
 
+
+
+    @Test
+    fun duplicateContentWithLenientRecordTypeIsRejectedAsAmbiguous() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-lenient-record-type"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 20000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Исходное содержимое.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val originalLine = journal.readLines().single()
+            val lenientRecordTypeLine = originalLine.replace(
+                "\"recordType\":\"MEMORY_SNAPSHOT\"",
+                "\"recordType\":'MEMORY_SNAPSHOT'"
+            )
+            val alteredLine = lenientRecordTypeLine.replace(
+                "\"content\":\"Исходное содержимое.\"",
+                "\"content\":\"Исходное содержимое.\",\"content\":\"Подменённое содержимое.\""
+            )
+
+            assertTrue(
+                "Тест должен заменить синтаксис recordType и продублировать content.",
+                alteredLine != originalLine
+            )
+
+            journal.writeText(alteredLine + "\n", Charsets.UTF_8)
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "Нестандартный recordType не должен обходить проверку дубликатов.",
+                historyBlocked
+            )
+            assertTrue(
+                "Неоднозначный снимок не должен попадать в список памяти.",
+                reopenedMemory.list(includeArchived = true).isEmpty()
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertEquals(
+                listOf(1),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+            assertEquals(
+                listOf(original.memoryId),
+                diagnostics.invalidMemoryHistoryIds
+            )
+            assertTrue(
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers.isEmpty()
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
