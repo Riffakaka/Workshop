@@ -473,7 +473,11 @@ class ArgusEventLog private constructor(
                 snapshot.memoryId == first.memoryId &&
                 snapshot.type == first.type &&
                 snapshot.origin == first.origin &&
-                snapshot.createdAt == first.createdAt
+                snapshot.createdAt == first.createdAt &&
+                (
+                    first.origin != ArgusMemoryOrigin.USER_STATEMENT ||
+                        snapshot.evidence == first.evidence
+                )
         }
     }
 

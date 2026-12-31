@@ -408,6 +408,62 @@ class ArgusMemoryStorageTest {
     }
 
     @Test
+    fun alteredUserStatementEvidenceInJournalBlocksHistory() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-altered-evidence").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 6600L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.PERSONAL,
+                content = "Исходное содержание.",
+                origin = ArgusMemoryOrigin.USER_STATEMENT,
+                evidence = "Первоначальная формулировка."
+            )
+
+            val firstLine = journal.readLines().single()
+            val alteredRecord = JSONObject(firstLine)
+                .put("content", "Подменённое содержание.")
+                .put("evidence", "Подменённая формулировка.")
+                .put("updatedAt", original.updatedAt + 1)
+                .put("revision", original.revision + 1)
+
+            journal.appendText(
+                alteredRecord.toString() + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "История с подменённым подтверждением должна блокироваться.",
+                historyBlocked
+            )
+
+            assertTrue(
+                "Повреждённая история не должна выдаваться как актуальная память.",
+                reopenedMemory.list(includeArchived = true).isEmpty()
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+            assertTrue(
+                original.memoryId in diagnostics.invalidMemoryHistoryIds
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun incompleteSnapshotWithKnownIdBlocksOnlyItsHistory() = runBlocking {
         val directory = Files.createTempDirectory("argus-memory-incomplete").toFile()
 
