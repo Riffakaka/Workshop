@@ -615,6 +615,9 @@ class ArgusEventLog private constructor(
                 val memoryIdPattern =
                     Regex(""""memoryId"\s*:\s*"([^"]+)"""")
 
+                val schemaVersionPattern =
+                    Regex(""""schemaVersion"\\s*:\\s*(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)""")
+
                 fun markInvalidMemorySnapshot(line: String, number: Int) {
                     invalidMemorySnapshotLines.add(number)
                     val memoryIds = memoryIdPattern.findAll(line)
@@ -675,15 +678,21 @@ class ArgusEventLog private constructor(
                             val isMemorySnapshot =
                                 record.optString("recordType") == "MEMORY_SNAPSHOT"
 
-                            val schemaVersion = (record.opt("schemaVersion") as? Number)
-                                ?.toDouble()
-                                ?.takeIf { value ->
-                                    value.isFinite() &&
-                                        value % 1.0 == 0.0 &&
-                                        value >= Int.MIN_VALUE.toDouble() &&
-                                        value <= Int.MAX_VALUE.toDouble()
+                            val schemaVersion = schemaVersionPattern
+                                .findAll(line)
+                                .toList()
+                                .singleOrNull()
+                                ?.groupValues
+                                ?.getOrNull(1)
+                                ?.let { rawValue ->
+                                    try {
+                                        BigDecimal(rawValue).intValueExact()
+                                    } catch (_: ArithmeticException) {
+                                        null
+                                    } catch (_: NumberFormatException) {
+                                        null
+                                    }
                                 }
-                                ?.toInt()
 
                             val hasRequiredFields =
                                 record.has("schemaVersion") &&

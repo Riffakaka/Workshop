@@ -1223,4 +1223,62 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun schemaVersionPrecisionLossCannotMasqueradeAsSupportedVersion() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-schema-precision").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 7000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Проверка точности версии схемы.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val originalLine = journal.readLines().single()
+            val alteredLine = originalLine.replace(
+                "\"schemaVersion\":1",
+                "\"schemaVersion\":1.00000000000000001"
+            )
+
+            assertTrue(
+                "Тест должен изменить значение schemaVersion.",
+                alteredLine != originalLine
+            )
+
+            journal.writeText(alteredLine + "\n", Charsets.UTF_8)
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "Неточное значение версии не должно приниматься как версия 1.",
+                historyBlocked
+            )
+            assertTrue(
+                "Повреждённая история не должна выдаваться как актуальная память.",
+                reopenedMemory.list(includeArchived = true).isEmpty()
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertEquals(listOf(1), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertTrue(
+                original.memoryId in diagnostics.invalidMemoryHistoryIds
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
