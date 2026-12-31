@@ -1662,4 +1662,72 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun duplicateMemoryIdWithLenientKeyIsRejectedAsAmbiguous() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-lenient-duplicate-id"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 21000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Исходное воспоминание.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val originalLine = journal.readLines().single()
+            val alteredLine = originalLine.replace(
+                "\"memoryId\":\"${original.memoryId}\"",
+                "\"memoryId\":\"${original.memoryId}\",'memoryId':'forged-memory-id'"
+            )
+
+            assertTrue(
+                "Тест должен создать дублирующий lenient-ключ memoryId.",
+                alteredLine != originalLine
+            )
+
+            journal.writeText(alteredLine + "\n", Charsets.UTF_8)
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "Дублирование memoryId не должно позволять подменить историю.",
+                historyBlocked
+            )
+            assertTrue(
+                "Неоднозначный снимок не должен попадать в список памяти.",
+                reopenedMemory.list(includeArchived = true).isEmpty()
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertEquals(
+                listOf(1),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+            assertEquals(
+                listOf(original.memoryId),
+                diagnostics.invalidMemoryHistoryIds
+            )
+            assertTrue(
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers.isEmpty()
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
