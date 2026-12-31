@@ -654,6 +654,42 @@ class ArgusEventLog private constructor(
             }
         }
 
+        fun decodePartialJsonString(raw: String): String {
+            val decoded = StringBuilder()
+            var cursor = 0
+
+            while (cursor < raw.length) {
+                val char = raw[cursor++]
+                if (char != '\\') {
+                    decoded.append(char)
+                    continue
+                }
+
+                if (cursor >= raw.length) break
+
+                when (val escape = raw[cursor++]) {
+                    '"' -> decoded.append('"')
+                    '\\' -> decoded.append('\\')
+                    '/' -> decoded.append('/')
+                    'b' -> decoded.append('\b')
+                    'f' -> decoded.append('\u000C')
+                    'n' -> decoded.append('\n')
+                    'r' -> decoded.append('\r')
+                    't' -> decoded.append('\t')
+                    'u' -> {
+                        if (cursor + 4 > raw.length) break
+                        val codeUnit = raw.substring(cursor, cursor + 4)
+                            .toIntOrNull(16) ?: break
+                        decoded.append(codeUnit.toChar())
+                        cursor += 4
+                    }
+                    else -> break
+                }
+            }
+
+            return decoded.toString()
+        }
+
         var index = skipWhitespace(0)
         if (index >= source.length || source[index] != '{') {
             return emptyList()
@@ -668,7 +704,7 @@ class ArgusEventLog private constructor(
             val keyStart = index
             val (keyEnd, keyComplete) = scanString(keyStart)
             if (!keyComplete) {
-                val partialKey = source.substring(keyStart + 1)
+                val partialKey = decodePartialJsonString(source.substring(keyStart + 1))
                 if (partialKey.isNotEmpty() && "recordType".startsWith(partialKey)) {
                     fields.add(
                         RootJsonField(

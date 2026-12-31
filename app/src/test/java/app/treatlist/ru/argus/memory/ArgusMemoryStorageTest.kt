@@ -1454,4 +1454,37 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+
+    @Test
+    fun truncatedEscapedDuplicateRootRecordTypeNameIsRejectedAsAmbiguous() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-truncated-escaped-duplicate-type"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+
+            journal.writeText(
+                """{"schemaVersion":1,"recordType":"EVENT","recordTyp\u0065""",
+                Charsets.UTF_8
+            )
+
+            val diagnostics = ArgusEventLog(journal).readRecords()
+
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertEquals(
+                listOf(1),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+            assertTrue(diagnostics.invalidMemoryHistoryIds.isEmpty())
+            assertEquals(
+                listOf(1),
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
