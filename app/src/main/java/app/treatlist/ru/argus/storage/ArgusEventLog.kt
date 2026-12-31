@@ -667,7 +667,20 @@ class ArgusEventLog private constructor(
 
             val keyStart = index
             val (keyEnd, keyComplete) = scanString(keyStart)
-            if (!keyComplete) break
+            if (!keyComplete) {
+                val partialKey = source.substring(keyStart + 1)
+                if (partialKey.isNotEmpty() && "recordType".startsWith(partialKey)) {
+                    fields.add(
+                        RootJsonField(
+                            name = "recordType",
+                            rawValue = "",
+                            decodedValue = null,
+                            complete = false
+                        )
+                    )
+                }
+                break
+            }
 
             val key = decodeString(
                 source.substring(keyStart, keyEnd),
