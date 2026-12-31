@@ -626,10 +626,21 @@ class ArgusEventLog private constructor(
                             val isMemorySnapshot =
                                 record.optString("recordType") == "MEMORY_SNAPSHOT"
 
+                            val schemaVersion = (record.opt("schemaVersion") as? Number)
+                                ?.toDouble()
+                                ?.takeIf { value ->
+                                    value.isFinite() &&
+                                        value % 1.0 == 0.0 &&
+                                        value >= Int.MIN_VALUE.toDouble() &&
+                                        value <= Int.MAX_VALUE.toDouble()
+                                }
+                                ?.toInt()
+
                             val hasRequiredFields =
                                 record.has("schemaVersion") &&
                                 record.has("recordType") &&
-                                record.has("loggedAt")
+                                record.has("loggedAt") &&
+                                schemaVersion != null
 
                             if (!hasRequiredFields) {
                                 malformedLines.add(lineNumber)
@@ -639,7 +650,7 @@ class ArgusEventLog private constructor(
                                 continue
                             }
 
-                            val version = record.optInt("schemaVersion", -1)
+                            val version = schemaVersion ?: -1
 
                             if (version != SCHEMA_VERSION) {
                                 unsupportedSchemaLines.add(lineNumber)

@@ -807,4 +807,57 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun fractionalSchemaVersionCannotMasqueradeAsSupportedVersion() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-fractional-schema").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 12000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Воспоминание с некорректной версией схемы.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val alteredRecord = JSONObject(journal.readLines().single())
+                .put("schemaVersion", 1.5)
+
+            journal.writeText(
+                alteredRecord.toString() + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "Дробная версия схемы не должна приниматься за текущую.",
+                historyBlocked
+            )
+            assertTrue(
+                "Повреждённая история не должна появляться в актуальной памяти.",
+                reopenedMemory.list(includeArchived = true).isEmpty()
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertEquals(listOf(1), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertEquals(listOf(original.memoryId), diagnostics.invalidMemoryHistoryIds)
+            assertFalse(diagnostics.hasUnattributedInvalidMemorySnapshots)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
