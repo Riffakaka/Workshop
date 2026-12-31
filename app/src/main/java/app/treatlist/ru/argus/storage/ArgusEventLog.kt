@@ -616,7 +616,7 @@ class ArgusEventLog private constructor(
                     Regex(""""memoryId"\s*:\s*"([^"]+)"""")
 
                 val schemaVersionPattern =
-                    Regex(""""schemaVersion"\\s*:\\s*(-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)""")
+                    Regex(""""schemaVersion"\s*:\s*(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)""")
 
                 fun markInvalidMemorySnapshot(line: String, number: Int) {
                     invalidMemorySnapshotLines.add(number)
