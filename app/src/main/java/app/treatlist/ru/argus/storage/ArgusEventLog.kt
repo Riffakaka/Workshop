@@ -31,6 +31,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
 
 /**
@@ -490,6 +491,36 @@ class ArgusEventLog private constructor(
     }
 
     /**
+     * Читает числовое поле без преобразования строк в числа.
+     */
+    private fun requireNumber(record: JSONObject, field: String): Number {
+        return record.opt(field) as? Number
+            ?: throw IllegalArgumentException(
+                "Поле '$field' должно содержать числовое значение."
+            )
+    }
+
+    /**
+     * Читает целое число без потери дробной части и переполнения.
+     */
+    private fun requireExactLong(record: JSONObject, field: String): Long {
+        return BigDecimal(
+            requireNumber(record, field).toString()
+        ).longValueExact()
+    }
+
+    private fun requireExactInt(record: JSONObject, field: String): Int {
+        val value = requireExactLong(record, field)
+
+        require(value >= Int.MIN_VALUE.toLong() &&
+            value <= Int.MAX_VALUE.toLong()) {
+            "Поле '$field' выходит за диапазон Int."
+        }
+
+        return value.toInt()
+    }
+
+    /**
      * Восстанавливает снимок воспоминания из JSON.
      */
     private fun decodeMemoryItem(record: JSONObject): ArgusMemoryItem {
@@ -536,12 +567,12 @@ class ArgusEventLog private constructor(
             ),
             evidence = evidence,
             sourceReference = sourceReference,
-            confidence = record.getDouble("confidence"),
+            confidence = requireNumber(record, "confidence").toDouble(),
             tags = tags,
             relatedMemoryIds = relatedIds,
-            createdAt = record.getLong("createdAt"),
-            updatedAt = record.getLong("updatedAt"),
-            revision = record.getInt("revision"),
+            createdAt = requireExactLong(record, "createdAt"),
+            updatedAt = requireExactLong(record, "updatedAt"),
+            revision = requireExactInt(record, "revision"),
             state = ArgusMemoryState.valueOf(
                 record.getString("state")
             ),

@@ -809,6 +809,93 @@ class ArgusMemoryStorageTest {
 
 
     @Test
+    fun invalidNumericMemoryFieldsAreRejectedWithoutCoercion() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-strict-numbers"
+        ).toFile()
+
+        try {
+            val cases: List<Pair<String, (ArgusMemoryItem) -> Any>> = listOf(
+                "createdAt" to { item ->
+                    item.createdAt.toDouble() + 0.5
+                },
+                "updatedAt" to { item ->
+                    item.updatedAt.toDouble() + 0.5
+                },
+                "revision" to { item ->
+                    item.revision.toDouble() + 0.5
+                },
+                "confidence" to { _: ArgusMemoryItem ->
+                    "0.8"
+                }
+            )
+
+            for ((field, invalidValue) in cases) {
+                val caseDirectory = File(directory, field)
+                caseDirectory.mkdirs()
+
+                val journal = File(
+                    caseDirectory,
+                    "argus-event-log.jsonl"
+                )
+                val memory = ArgusMemory(
+                    ArgusEventLog(journal)
+                ) { 15000L }
+
+                val original = memory.remember(
+                    type = ArgusMemoryType.SEMANTIC,
+                    content = "Проверка строгого числового поля: $field.",
+                    origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+                )
+
+                val alteredRecord = JSONObject(
+                    journal.readLines().single()
+                ).put(field, invalidValue(original))
+
+                journal.writeText(
+                    alteredRecord.toString() + "\n",
+                    Charsets.UTF_8
+                )
+
+                val reopenedLog = ArgusEventLog(journal)
+                val reopenedMemory = ArgusMemory(reopenedLog)
+
+                var historyBlocked = false
+                try {
+                    reopenedMemory.history(original.memoryId)
+                } catch (_: IllegalStateException) {
+                    historyBlocked = true
+                }
+
+                assertTrue(
+                    "Некорректное поле $field не должно приниматься.",
+                    historyBlocked
+                )
+                assertTrue(
+                    "Повреждённая запись $field не должна попадать в память.",
+                    reopenedMemory.list(includeArchived = true).isEmpty()
+                )
+
+                val diagnostics = reopenedLog.readRecords()
+                assertEquals(
+                    listOf(1),
+                    diagnostics.invalidMemorySnapshotLineNumbers
+                )
+                assertEquals(
+                    listOf(original.memoryId),
+                    diagnostics.invalidMemoryHistoryIds
+                )
+                assertFalse(
+                    diagnostics.hasUnattributedInvalidMemorySnapshots
+                )
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
+    @Test
     fun fractionalSchemaVersionCannotMasqueradeAsSupportedVersion() = runBlocking {
         val directory = Files.createTempDirectory("argus-memory-fractional-schema").toFile()
 
