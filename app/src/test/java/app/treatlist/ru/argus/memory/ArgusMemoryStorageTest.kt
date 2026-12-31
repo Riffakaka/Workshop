@@ -693,4 +693,51 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun appendingAfterIncompleteFinalLinePreservesSubsequentRecords() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-torn-line").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 10000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Запись до прерывания.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            // Имитируем незавершённую последнюю строку после аварийного завершения.
+            journal.appendText(
+                "{\"schemaVersion\":1,\"recordType\":\"EVENT\"",
+                Charsets.UTF_8
+            )
+
+            val afterInterruption = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "Запись после прерывания.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+            val restored = reopenedMemory.list(includeArchived = true)
+
+            assertEquals(
+                setOf(original.memoryId, afterInterruption.memoryId),
+                restored.map { it.memoryId }.toSet()
+            )
+
+            assertEquals(
+                listOf(2),
+                reopenedLog.readRecords().malformedLineNumbers
+            )
+            assertEquals(3, reopenedLog.readRecords().totalLines)
+            assertFalse(reopenedLog.readRecords().hasInvalidMemorySnapshots)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }

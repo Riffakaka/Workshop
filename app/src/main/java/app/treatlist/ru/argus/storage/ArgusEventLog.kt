@@ -30,6 +30,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 
 /**
@@ -704,7 +705,18 @@ class ArgusEventLog private constructor(
             synchronized(FILE_LOCK) {
                 logFile.parentFile?.mkdirs()
 
+                val needsLineSeparator =
+                    logFile.exists() && logFile.length() > 0L &&
+                        RandomAccessFile(logFile, "r").use { file ->
+                            file.seek(file.length() - 1L)
+                            file.read() != '\n'.code
+                        }
+
                 FileOutputStream(logFile, true).use { output ->
+                    if (needsLineSeparator) {
+                        output.write('\n'.code)
+                    }
+
                     val line = record.toString() + "\n"
                     output.write(line.toByteArray(StandardCharsets.UTF_8))
                     output.fd.sync()
