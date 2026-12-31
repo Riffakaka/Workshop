@@ -314,6 +314,9 @@ class ArgusEventLog private constructor(
                 require(item.createdAt == previous.createdAt) {
                     "Дата создания воспоминания не может изменяться."
                 }
+                require(item.updatedAt >= previous.updatedAt) {
+                    "Время обновления воспоминания не может двигаться назад."
+                }
                 require(item.type == previous.type) {
                     "Тип воспоминания нельзя менять без отдельной операции."
                 }
@@ -474,6 +477,10 @@ class ArgusEventLog private constructor(
                 snapshot.type == first.type &&
                 snapshot.origin == first.origin &&
                 snapshot.createdAt == first.createdAt &&
+                (
+                    index == 0 ||
+                        snapshot.updatedAt >= snapshots[index - 1].updatedAt
+                ) &&
                 (
                     first.origin != ArgusMemoryOrigin.USER_STATEMENT ||
                         snapshot.evidence == first.evidence

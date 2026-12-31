@@ -464,6 +464,83 @@ class ArgusMemoryStorageTest {
     }
 
     @Test
+    fun decreasingUpdateTimestampBlocksMemoryHistory() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-time-order").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            var clock = 6700L
+            val memory = ArgusMemory(ArgusEventLog(journal)) { clock }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Исходное воспоминание.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            clock = 6701L
+            val revised = memory.revise(
+                memoryId = original.memoryId,
+                content = "Новая ревизия."
+            )
+
+            val alteredRecord = JSONObject(journal.readLines().last())
+                .put("content", "Ревизия с откатом времени.")
+                .put("updatedAt", original.updatedAt)
+                .put("revision", revised.revision + 1)
+
+            val alteredItem = revised.copy(
+                content = "Ревизия с откатом времени.",
+                updatedAt = original.updatedAt,
+                revision = revised.revision + 1
+            )
+
+            var appendRejected = false
+            try {
+                ArgusEventLog(journal).appendSnapshot(alteredItem)
+            } catch (_: IllegalArgumentException) {
+                appendRejected = true
+            }
+
+            assertTrue(
+                "Журнал должен запрещать ревизию с более ранним временем.",
+                appendRejected
+            )
+
+            journal.appendText(
+                alteredRecord.toString() + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "История с нарушенной хронологией должна блокироваться.",
+                historyBlocked
+            )
+
+            assertTrue(
+                "Повреждённая история не должна выдаваться как актуальная память.",
+                reopenedMemory.list(includeArchived = true).isEmpty()
+            )
+
+            assertTrue(
+                original.memoryId in reopenedLog.readRecords().invalidMemoryHistoryIds
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun incompleteSnapshotWithKnownIdBlocksOnlyItsHistory() = runBlocking {
         val directory = Files.createTempDirectory("argus-memory-incomplete").toFile()
 
