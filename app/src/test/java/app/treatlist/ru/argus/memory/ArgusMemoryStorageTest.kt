@@ -740,4 +740,71 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun appendingAfterIncompleteMemorySnapshotPreservesUnrelatedMemories() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-torn-snapshot").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 11000L }
+
+            val affected = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "История с аварийно оборванным снимком.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val unaffected = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "Независимая сохранная история.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            // Имитируем обрыв записи снимка до завершения JSON.
+            journal.appendText(
+                """{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","memoryId":"${affected.memoryId}"""",
+                Charsets.UTF_8
+            )
+
+            // Следующая запись должна отделиться от повреждённой строки.
+            val afterInterruption = memory.remember(
+                type = ArgusMemoryType.STRATEGIC,
+                content = "Новая запись после прерывания.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+            val restored = reopenedMemory.list(includeArchived = true)
+
+            assertEquals(
+                setOf(unaffected.memoryId, afterInterruption.memoryId),
+                restored.map { it.memoryId }.toSet()
+            )
+
+            var affectedHistoryBlocked = false
+            try {
+                reopenedMemory.history(affected.memoryId)
+            } catch (_: IllegalStateException) {
+                affectedHistoryBlocked = true
+            }
+
+            assertTrue(
+                "Повреждённая история не должна выдаваться как полная.",
+                affectedHistoryBlocked
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(3), diagnostics.malformedLineNumbers)
+            assertEquals(listOf(3), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertEquals(listOf(affected.memoryId), diagnostics.invalidMemoryHistoryIds)
+            assertFalse(diagnostics.hasUnattributedInvalidMemorySnapshots)
+            assertEquals(4, diagnostics.totalLines)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
