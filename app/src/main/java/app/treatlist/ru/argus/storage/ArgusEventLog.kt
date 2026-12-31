@@ -645,6 +645,7 @@ class ArgusEventLog private constructor(
 
                             if (line.isBlank()) {
                                 malformedLines.add(lineNumber)
+                                markInvalidMemorySnapshot(line, lineNumber)
                                 continue
                             }
 
