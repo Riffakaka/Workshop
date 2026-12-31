@@ -360,6 +360,54 @@ class ArgusMemoryStorageTest {
 
 
     @Test
+    fun repositoryRejectsReplacementOfUserStatementEvidence() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-evidence").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 6500L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.PERSONAL,
+                content = "Исходное содержание.",
+                origin = ArgusMemoryOrigin.USER_STATEMENT,
+                evidence = "Первоначальная формулировка."
+            )
+
+            val altered = original.copy(
+                content = "Изменённое содержание.",
+                evidence = "Подменённая формулировка.",
+                updatedAt = original.updatedAt + 1,
+                revision = original.revision + 1
+            )
+
+            var replacementRejected = false
+            try {
+                ArgusEventLog(journal).appendSnapshot(altered)
+            } catch (expected: IllegalArgumentException) {
+                replacementRejected = expected.message.orEmpty()
+                    .contains("нельзя изменять")
+            }
+
+            assertTrue(
+                "Сам журнал должен запрещать подмену исходного подтверждения.",
+                replacementRejected
+            )
+
+            val history = ArgusMemory(ArgusEventLog(journal))
+                .history(original.memoryId)
+
+            assertEquals(1, history.size)
+            assertEquals(
+                "Первоначальная формулировка.",
+                history.single().evidence
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun incompleteSnapshotWithKnownIdBlocksOnlyItsHistory() = runBlocking {
         val directory = Files.createTempDirectory("argus-memory-incomplete").toFile()
 

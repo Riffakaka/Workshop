@@ -320,6 +320,12 @@ class ArgusEventLog private constructor(
                 require(item.origin == previous.origin) {
                     "Происхождение воспоминания нельзя менять."
                 }
+                require(
+                    previous.origin != ArgusMemoryOrigin.USER_STATEMENT ||
+                        item.evidence == previous.evidence
+                ) {
+                    "Исходное подтверждение прямого высказывания пользователя нельзя изменять."
+                }
             }
 
             val tags = JSONArray()
