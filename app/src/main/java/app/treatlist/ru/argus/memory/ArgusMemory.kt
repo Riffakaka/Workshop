@@ -91,6 +91,8 @@ class ArgusMemory(
      * Исходное происхождение и дата создания сохраняются.
      * Предыдущая ревизия не перезаписывается.
      * null у необязательных параметров означает «оставить прежнее значение».
+     * clearEvidence и clearSourceReference явно очищают соответствующие поля.
+     * Подтверждение USER_STATEMENT удалять запрещено.
      * Пустые списки tags и relatedMemoryIds очищают соответствующие поля.
      */
     suspend fun revise(
@@ -99,6 +101,8 @@ class ArgusMemory(
         confidence: Double? = null,
         evidence: String? = null,
         sourceReference: String? = null,
+        clearEvidence: Boolean = false,
+        clearSourceReference: Boolean = false,
         tags: List<String>? = null,
         relatedMemoryIds: List<String>? = null,
         recordedBy: ArgusEventSource = ArgusEventSource.INTELLIGENCE
@@ -121,6 +125,17 @@ class ArgusMemory(
                 "Перед изменением архивное воспоминание необходимо восстановить."
             }
 
+            require(!(clearEvidence && evidence != null)) {
+                "Нельзя одновременно задать и очистить подтверждение."
+            }
+            require(!(clearSourceReference && sourceReference != null)) {
+                "Нельзя одновременно задать и очистить ссылку на источник."
+            }
+            require(!clearEvidence ||
+                current.origin != ArgusMemoryOrigin.USER_STATEMENT) {
+                "Подтверждение прямого высказывания пользователя нельзя удалить."
+            }
+
             val normalizedRelated = normalizeRelated(
                 relatedMemoryIds ?: current.relatedMemoryIds,
                 memoryId
@@ -129,14 +144,19 @@ class ArgusMemory(
 
             val updated = current.copy(
                 content = content.trim(),
-                evidence = evidence
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: current.evidence,
-                sourceReference = sourceReference
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: current.sourceReference,
+                evidence = when {
+                    clearEvidence -> null
+                    evidence != null -> evidence.trim().takeIf { it.isNotBlank() }
+                        ?: current.evidence
+                    else -> current.evidence
+                },
+                sourceReference = when {
+                    clearSourceReference -> null
+                    sourceReference != null ->
+                        sourceReference.trim().takeIf { it.isNotBlank() }
+                            ?: current.sourceReference
+                    else -> current.sourceReference
+                },
                 confidence = confidence ?: current.confidence,
                 tags = normalizeTags(tags ?: current.tags),
                 relatedMemoryIds = normalizedRelated,

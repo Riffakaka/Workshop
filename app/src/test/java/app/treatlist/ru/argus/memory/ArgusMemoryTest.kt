@@ -88,6 +88,70 @@ class ArgusMemoryTest {
     }
 
     @Test
+    fun reviseCanExplicitlyClearEvidenceAndSourceReference() = runBlocking {
+        val repository = InMemoryMemoryRepository()
+        val memory = ArgusMemory(repository) { 4000L }
+
+        val original = memory.remember(
+            type = ArgusMemoryType.SEMANTIC,
+            content = "Знание из внешнего источника.",
+            origin = ArgusMemoryOrigin.EXTERNAL_SOURCE,
+            evidence = "Старое подтверждение.",
+            sourceReference = "https://example.org/old"
+        )
+
+        val revised = memory.revise(
+            memoryId = original.memoryId,
+            content = "Уточнённое знание.",
+            clearEvidence = true,
+            clearSourceReference = true
+        )
+
+        val history = memory.history(original.memoryId)
+
+        assertEquals(2, revised.revision)
+        assertEquals(null, revised.evidence)
+        assertEquals(null, revised.sourceReference)
+        assertEquals("Старое подтверждение.", history[0].evidence)
+        assertEquals("https://example.org/old", history[0].sourceReference)
+        assertEquals(null, history[1].evidence)
+        assertEquals(null, history[1].sourceReference)
+    }
+
+    @Test
+    fun userStatementEvidenceCannotBeCleared() = runBlocking {
+        val repository = InMemoryMemoryRepository()
+        val memory = ArgusMemory(repository)
+
+        val original = memory.remember(
+            type = ArgusMemoryType.PERSONAL,
+            content = "Пользователь сообщил важный факт.",
+            origin = ArgusMemoryOrigin.USER_STATEMENT,
+            evidence = "Исходная формулировка пользователя."
+        )
+
+        try {
+            memory.revise(
+                memoryId = original.memoryId,
+                content = "Попытка удалить первоисточник.",
+                clearEvidence = true
+            )
+            fail("Ожидался отказ при удалении подтверждения USER_STATEMENT.")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(
+                expected.message.orEmpty().contains("нельзя удалить")
+            )
+        }
+
+        val history = memory.history(original.memoryId)
+        assertEquals(1, history.size)
+        assertEquals(
+            "Исходная формулировка пользователя.",
+            history.single().evidence
+        )
+    }
+
+    @Test
     fun archiveAndRestoreDoNotDeleteHistory() = runBlocking {
         var clock = 2000L
         val repository = InMemoryMemoryRepository()
