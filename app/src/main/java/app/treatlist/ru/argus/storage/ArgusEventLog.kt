@@ -579,8 +579,8 @@ class ArgusEventLog private constructor(
                 val memorySnapshotsById = linkedMapOf<String, MutableList<ArgusMemoryItem>>()
                 val invalidMemoryHistoryIds = linkedSetOf<String>()
 
-                val memorySnapshotPattern =
-                    Regex(""""recordType"\s*:\s*"MEMORY_SNAPSHOT"""")
+                val malformedRecordTypePattern =
+                    Regex("""^\s*\{\s*"schemaVersion"\s*:\s*[^,]+,\s*"recordType"\s*:\s*"([^"]*)""")
                 val memoryIdPattern =
                     Regex(""""memoryId"\s*:\s*"([^"]+)"""")
 
@@ -617,7 +617,18 @@ class ArgusEventLog private constructor(
                                 JSONObject(line)
                             } catch (exception: Exception) {
                                 malformedLines.add(lineNumber)
-                                if (memorySnapshotPattern.containsMatchIn(line)) {
+
+                                val possibleRecordType =
+                                    malformedRecordTypePattern.find(line)
+                                        ?.groupValues
+                                        ?.getOrNull(1)
+
+                                val mayBeMemorySnapshot =
+                                    possibleRecordType == null ||
+                                        "MEMORY_SNAPSHOT".startsWith(possibleRecordType) ||
+                                        possibleRecordType.startsWith("MEMORY_SNAPSHOT")
+
+                                if (mayBeMemorySnapshot) {
                                     markInvalidMemorySnapshot(line, lineNumber)
                                 }
                                 continue

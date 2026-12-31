@@ -860,4 +860,64 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun truncatedMemorySnapshotTypeBlocksAllMemoryAccess() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-truncated-type").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 13000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Последняя целая ревизия.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            journal.appendText(
+                """{"schemaVersion":1,"recordType":"MEMORY_SNAP""",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var listBlocked = false
+            try {
+                reopenedMemory.list(includeArchived = true)
+            } catch (_: IllegalStateException) {
+                listBlocked = true
+            }
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "Список памяти должен блокироваться при неоднозначной оборванной записи.",
+                listBlocked
+            )
+            assertTrue(
+                "Старая ревизия не должна выдаваться после неоднозначного обрыва.",
+                historyBlocked
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(2), diagnostics.malformedLineNumbers)
+            assertEquals(listOf(2), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertTrue(diagnostics.invalidMemoryHistoryIds.isEmpty())
+            assertEquals(
+                listOf(2),
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
