@@ -41,7 +41,8 @@ data class ArgusLogReadResult(
     val unsupportedSchemaLineNumbers: List<Int>,
     val totalLines: Int,
     val invalidMemorySnapshotLineNumbers: List<Int> = emptyList(),
-    val invalidMemoryHistoryIds: List<String> = emptyList()
+    val invalidMemoryHistoryIds: List<String> = emptyList(),
+    val unattributedInvalidMemorySnapshotLineNumbers: List<Int> = emptyList()
 ) {
     val hasMalformedRecords: Boolean
         get() = malformedLineNumbers.isNotEmpty()
@@ -51,6 +52,9 @@ data class ArgusLogReadResult(
 
     val hasInvalidMemoryHistories: Boolean
         get() = invalidMemoryHistoryIds.isNotEmpty()
+
+    val hasUnattributedInvalidMemorySnapshots: Boolean
+        get() = unattributedInvalidMemorySnapshotLineNumbers.isNotEmpty()
 }
 
 /**
@@ -290,6 +294,12 @@ class ArgusEventLog private constructor(
         MEMORY_WRITE_MUTEX.lock()
         try {
             val log = readRecords()
+            check(!log.hasUnattributedInvalidMemorySnapshots) {
+                "Запись памяти заблокирована: повреждённый снимок без ID."
+            }
+            check(item.memoryId !in log.invalidMemoryHistoryIds) {
+                "История воспоминания '${item.memoryId}' повреждена."
+            }
             val snapshots = decodeMemoryHistory(log.records, item.memoryId)
             val previous = snapshots.lastOrNull()
 
@@ -349,6 +359,9 @@ class ArgusEventLog private constructor(
         includeArchived: Boolean
     ): List<ArgusMemoryItem> {
         val log = readRecords()
+        check(!log.hasUnattributedInvalidMemorySnapshots) {
+            "Чтение памяти заблокировано: повреждённый снимок без ID."
+        }
 
         val memoryIds = log.records.asSequence()
             .filter { record ->
@@ -363,6 +376,9 @@ class ArgusEventLog private constructor(
             .toList()
 
         val latest = memoryIds.mapNotNull { memoryId ->
+            if (memoryId in log.invalidMemoryHistoryIds) {
+                return@mapNotNull null
+            }
             try {
                 decodeMemoryHistory(log.records, memoryId).lastOrNull()
             } catch (_: IllegalStateException) {
@@ -388,6 +404,12 @@ class ArgusEventLog private constructor(
         }
 
         val log = readRecords()
+        check(!log.hasUnattributedInvalidMemorySnapshots) {
+            "Чтение памяти заблокировано: повреждённый снимок без ID."
+        }
+        check(memoryId !in log.invalidMemoryHistoryIds) {
+            "История воспоминания '$memoryId' повреждена."
+        }
         return decodeMemoryHistory(log.records, memoryId)
     }
 
@@ -535,8 +557,28 @@ class ArgusEventLog private constructor(
                 val malformedLines = mutableListOf<Int>()
                 val unsupportedSchemaLines = mutableListOf<Int>()
                 val invalidMemorySnapshotLines = mutableListOf<Int>()
+                val unattributedInvalidMemorySnapshotLines = mutableListOf<Int>()
                 val memorySnapshotsById = linkedMapOf<String, MutableList<ArgusMemoryItem>>()
                 val invalidMemoryHistoryIds = linkedSetOf<String>()
+
+                val memorySnapshotPattern =
+                    Regex(""""recordType"\s*:\s*"MEMORY_SNAPSHOT"""")
+                val memoryIdPattern =
+                    Regex(""""memoryId"\s*:\s*"([^"]+)"""")
+
+                fun markInvalidMemorySnapshot(line: String, number: Int) {
+                    invalidMemorySnapshotLines.add(number)
+                    val memoryId = memoryIdPattern.find(line)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.takeIf { it.isNotBlank() && it != "null" }
+
+                    if (memoryId == null) {
+                        unattributedInvalidMemorySnapshotLines.add(number)
+                    } else {
+                        invalidMemoryHistoryIds.add(memoryId)
+                    }
+                }
 
                 var lineNumber = 0
 
@@ -557,8 +599,14 @@ class ArgusEventLog private constructor(
                                 JSONObject(line)
                             } catch (exception: Exception) {
                                 malformedLines.add(lineNumber)
+                                if (memorySnapshotPattern.containsMatchIn(line)) {
+                                    markInvalidMemorySnapshot(line, lineNumber)
+                                }
                                 continue
                             }
+
+                            val isMemorySnapshot =
+                                record.optString("recordType") == "MEMORY_SNAPSHOT"
 
                             val hasRequiredFields =
                                 record.has("schemaVersion") &&
@@ -567,6 +615,9 @@ class ArgusEventLog private constructor(
 
                             if (!hasRequiredFields) {
                                 malformedLines.add(lineNumber)
+                                if (isMemorySnapshot) {
+                                    markInvalidMemorySnapshot(line, lineNumber)
+                                }
                                 continue
                             }
 
@@ -574,9 +625,10 @@ class ArgusEventLog private constructor(
 
                             if (version != SCHEMA_VERSION) {
                                 unsupportedSchemaLines.add(lineNumber)
-                            } else if (
-                                record.optString("recordType") == "MEMORY_SNAPSHOT"
-                            ) {
+                                if (isMemorySnapshot) {
+                                    markInvalidMemorySnapshot(line, lineNumber)
+                                }
+                            } else if (isMemorySnapshot) {
                                 val memoryId = record.optString("memoryId")
                                     .takeIf { it.isNotBlank() && it != "null" }
 
@@ -586,7 +638,7 @@ class ArgusEventLog private constructor(
                                         .getOrPut(item.memoryId) { mutableListOf() }
                                         .add(item)
                                 } catch (_: Exception) {
-                                    invalidMemorySnapshotLines.add(lineNumber)
+                                    markInvalidMemorySnapshot(line, lineNumber)
                                     memoryId?.let {
                                         invalidMemoryHistoryIds.add(it)
                                     }
@@ -609,7 +661,9 @@ class ArgusEventLog private constructor(
                     unsupportedSchemaLineNumbers = unsupportedSchemaLines,
                     totalLines = lineNumber,
                     invalidMemorySnapshotLineNumbers = invalidMemorySnapshotLines,
-                    invalidMemoryHistoryIds = invalidMemoryHistoryIds.toList()
+                    invalidMemoryHistoryIds = invalidMemoryHistoryIds.toList(),
+                    unattributedInvalidMemorySnapshotLineNumbers =
+                        unattributedInvalidMemorySnapshotLines
                 )
             }
         }

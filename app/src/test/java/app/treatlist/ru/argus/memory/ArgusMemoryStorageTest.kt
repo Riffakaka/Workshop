@@ -358,4 +358,158 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun incompleteSnapshotWithKnownIdBlocksOnlyItsHistory() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-incomplete").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 7000L }
+
+            val affected = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "История с неполной записью.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+            val unaffected = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "Независимая история.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            journal.appendText(
+                """{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","memoryId":"${affected.memoryId}"}""" + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var affectedBlocked = false
+            try {
+                reopenedMemory.history(affected.memoryId)
+            } catch (_: IllegalStateException) {
+                affectedBlocked = true
+            }
+
+            assertTrue("Повреждённая история должна блокироваться.", affectedBlocked)
+            assertEquals(
+                listOf(unaffected.memoryId),
+                reopenedMemory.list(includeArchived = true).map { it.memoryId }
+            )
+            assertEquals(1, reopenedMemory.history(unaffected.memoryId).size)
+
+            val diagnostics = reopenedLog.readRecords()
+            assertEquals(listOf(3), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertTrue(affected.memoryId in diagnostics.invalidMemoryHistoryIds)
+            assertFalse(diagnostics.hasUnattributedInvalidMemorySnapshots)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unsupportedMemorySnapshotSchemaDoesNotRevealOlderRevision() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-schema").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 8000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.STRATEGIC,
+                content = "Старая ревизия.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            journal.appendText(
+                """{"schemaVersion":99,"recordType":"MEMORY_SNAPSHOT","loggedAt":8001,"memoryId":"${original.memoryId}"}""" + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue("История с неизвестной схемой должна блокироваться.", historyBlocked)
+            assertTrue(reopenedMemory.list(includeArchived = true).isEmpty())
+
+            val diagnostics = reopenedLog.readRecords()
+            assertEquals(listOf(2), diagnostics.unsupportedSchemaLineNumbers)
+            assertEquals(listOf(2), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertTrue(original.memoryId in diagnostics.invalidMemoryHistoryIds)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unattributedMemorySnapshotCorruptionBlocksAllMemoryAccess() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-unattributed").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 9000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.PERSONAL,
+                content = "Существующее воспоминание.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            journal.appendText(
+                """{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","loggedAt":9001}""" + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var listBlocked = false
+            try {
+                reopenedMemory.list(includeArchived = true)
+            } catch (_: IllegalStateException) {
+                listBlocked = true
+            }
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            var writeBlocked = false
+            try {
+                reopenedMemory.remember(
+                    type = ArgusMemoryType.EPISODIC,
+                    content = "Попытка записи после повреждения.",
+                    origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+                )
+            } catch (_: IllegalStateException) {
+                writeBlocked = true
+            }
+
+            assertTrue("Список памяти должен блокироваться.", listBlocked)
+            assertTrue("Чтение истории должно блокироваться.", historyBlocked)
+            assertTrue("Запись памяти должна блокироваться.", writeBlocked)
+
+            val diagnostics = reopenedLog.readRecords()
+            assertTrue(diagnostics.hasUnattributedInvalidMemorySnapshots)
+            assertEquals(
+                listOf(2),
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
