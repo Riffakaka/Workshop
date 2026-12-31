@@ -580,7 +580,7 @@ class ArgusEventLog private constructor(
                 val invalidMemoryHistoryIds = linkedSetOf<String>()
 
                 val malformedRecordTypePattern =
-                    Regex("""^\s*\{\s*"schemaVersion"\s*:\s*[^,]+,\s*"recordType"\s*:\s*"([^"]*)""")
+                    Regex(""""recordType"\s*:\s*"([^"]*)"""")
                 val memoryIdPattern =
                     Regex(""""memoryId"\s*:\s*"([^"]+)"""")
 
@@ -618,15 +618,17 @@ class ArgusEventLog private constructor(
                             } catch (exception: Exception) {
                                 malformedLines.add(lineNumber)
 
-                                val possibleRecordType =
-                                    malformedRecordTypePattern.find(line)
-                                        ?.groupValues
-                                        ?.getOrNull(1)
+                                val possibleRecordTypes =
+                                    malformedRecordTypePattern.findAll(line)
+                                        .map { it.groupValues[1] }
+                                        .toList()
 
                                 val mayBeMemorySnapshot =
-                                    possibleRecordType == null ||
-                                        "MEMORY_SNAPSHOT".startsWith(possibleRecordType) ||
-                                        possibleRecordType.startsWith("MEMORY_SNAPSHOT")
+                                    possibleRecordTypes.isEmpty() ||
+                                        possibleRecordTypes.any { possibleRecordType ->
+                                            "MEMORY_SNAPSHOT".startsWith(possibleRecordType) ||
+                                                possibleRecordType.startsWith("MEMORY_SNAPSHOT")
+                                        }
 
                                 if (mayBeMemorySnapshot) {
                                     markInvalidMemorySnapshot(line, lineNumber)

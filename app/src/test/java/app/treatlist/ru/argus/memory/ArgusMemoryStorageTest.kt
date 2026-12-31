@@ -920,4 +920,64 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun duplicateRecordTypesCannotHideTruncatedMemorySnapshot() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-duplicate-type").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 14000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Последняя сохранная ревизия.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            journal.appendText(
+                "{\"schemaVersion\":1,\"recordType\":\"EVENT\",\"recordType\":\"MEMORY_SNAPSHOT" +
+                    "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var listBlocked = false
+            try {
+                reopenedMemory.list(includeArchived = true)
+            } catch (_: IllegalStateException) {
+                listBlocked = true
+            }
+
+            var historyBlocked = false
+            try {
+                reopenedMemory.history(original.memoryId)
+            } catch (_: IllegalStateException) {
+                historyBlocked = true
+            }
+
+            assertTrue(
+                "Дублирующиеся типы записи не должны скрывать повреждение памяти.",
+                listBlocked
+            )
+            assertTrue(
+                "Старая ревизия не должна выдаваться после неоднозначной записи.",
+                historyBlocked
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(2), diagnostics.malformedLineNumbers)
+            assertEquals(listOf(2), diagnostics.invalidMemorySnapshotLineNumbers)
+            assertTrue(diagnostics.invalidMemoryHistoryIds.isEmpty())
+            assertEquals(
+                listOf(2),
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }
