@@ -580,7 +580,7 @@ class ArgusEventLog private constructor(
                 val invalidMemoryHistoryIds = linkedSetOf<String>()
 
                 val malformedRecordTypePattern =
-                    Regex(""""recordType"\s*:\s*"([^"]*)"""")
+                    Regex(""""recordType"\s*:\s*"([^"]*)"?""")
                 val memoryIdPattern =
                     Regex(""""memoryId"\s*:\s*"([^"]+)"""")
 
