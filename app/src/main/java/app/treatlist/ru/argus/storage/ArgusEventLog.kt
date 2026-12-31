@@ -617,15 +617,19 @@ class ArgusEventLog private constructor(
 
                 fun markInvalidMemorySnapshot(line: String, number: Int) {
                     invalidMemorySnapshotLines.add(number)
-                    val memoryId = memoryIdPattern.find(line)
-                        ?.groupValues
-                        ?.getOrNull(1)
-                        ?.takeIf { it.isNotBlank() && it != "null" }
+                    val memoryIds = memoryIdPattern.findAll(line)
+                        .mapNotNull { match ->
+                            match.groupValues.getOrNull(1)
+                                ?.takeIf { it.isNotBlank() && it != "null" }
+                        }
+                        .distinct()
+                        .toList()
 
-                    if (memoryId == null) {
-                        unattributedInvalidMemorySnapshotLines.add(number)
+                    if (memoryIds.size == 1) {
+                        invalidMemoryHistoryIds.add(memoryIds.single())
                     } else {
-                        invalidMemoryHistoryIds.add(memoryId)
+                        unattributedInvalidMemorySnapshotLines.add(number)
+                        invalidMemoryHistoryIds.addAll(memoryIds)
                     }
                 }
 

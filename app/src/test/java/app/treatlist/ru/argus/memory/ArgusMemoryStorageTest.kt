@@ -1009,6 +1009,99 @@ class ArgusMemoryStorageTest {
 
 
     @Test
+    fun duplicateMemoryIdsCannotHideAffectedMemoryHistories() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-duplicate-ids"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 16000L }
+
+            val first = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Первое воспоминание.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+            val second = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "Второе воспоминание.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            journal.appendText(
+                """ + """"{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","memoryId":"${first.memoryId}","memoryId":"${second.memoryId}"}""" +  +
+                    "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var listBlocked = false
+            try {
+                reopenedMemory.list(includeArchived = true)
+            } catch (_: IllegalStateException) {
+                listBlocked = true
+            }
+
+            assertTrue(
+                "Неоднозначная принадлежность повреждённой записи должна блокировать всю память.",
+                listBlocked
+            )
+
+            for (memoryId in listOf(first.memoryId, second.memoryId)) {
+                var historyBlocked = false
+                try {
+                    reopenedMemory.history(memoryId)
+                } catch (_: IllegalStateException) {
+                    historyBlocked = true
+                }
+
+                assertTrue(
+                    "История $memoryId не должна оставаться доступной.",
+                    historyBlocked
+                )
+            }
+
+            var writeBlocked = false
+            try {
+                reopenedMemory.remember(
+                    type = ArgusMemoryType.STRATEGIC,
+                    content = "Проверка блокировки записи.",
+                    origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+                )
+            } catch (_: IllegalStateException) {
+                writeBlocked = true
+            }
+
+            assertTrue(
+                "Новая запись не должна обходить глобальную блокировку.",
+                writeBlocked
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(listOf(3), diagnostics.malformedLineNumbers)
+            assertEquals(
+                listOf(3),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+            assertEquals(
+                setOf(first.memoryId, second.memoryId),
+                diagnostics.invalidMemoryHistoryIds.toSet()
+            )
+            assertEquals(
+                listOf(3),
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
+    @Test
     fun duplicateRecordTypesCannotHideTruncatedMemorySnapshot() = runBlocking {
         val directory = Files.createTempDirectory("argus-memory-duplicate-type").toFile()
 
