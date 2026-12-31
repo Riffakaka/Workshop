@@ -1,0 +1,361 @@
+package app.treatlist.ru.argus.memory
+
+import app.treatlist.ru.argus.storage.ArgusEventLog
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import org.json.JSONObject
+
+class ArgusMemoryStorageTest {
+
+    @Test
+    fun memorySurvivesRepositoryRecreation() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            var clock = 1000L
+
+            val firstMemory = ArgusMemory(
+                ArgusEventLog(journal)
+            ) { ++clock }
+
+            val original = firstMemory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Исходное знание.",
+                origin = ArgusMemoryOrigin.USER_STATEMENT,
+                evidence = "Пользователь сообщил исходное знание.",
+                confidence = 0.9,
+                tags = listOf("проверка", "память")
+            )
+
+            val revised = firstMemory.revise(
+                memoryId = original.memoryId,
+                content = "Уточнённое знание.",
+                confidence = 0.95
+            )
+
+            firstMemory.archive(original.memoryId)
+
+            // Создаём новое хранилище, как после перезапуска приложения.
+            val reopenedMemory = ArgusMemory(
+                ArgusEventLog(journal)
+            )
+
+            val restored = reopenedMemory.get(original.memoryId)
+            assertNotNull(restored)
+            assertEquals(ArgusMemoryState.ARCHIVED, restored!!.state)
+            assertEquals("Уточнённое знание.", restored.content)
+            assertEquals(3, restored.revision)
+
+            val history = reopenedMemory.history(original.memoryId)
+
+            assertEquals(3, history.size)
+            assertEquals(1, history[0].revision)
+            assertEquals(2, history[1].revision)
+            assertEquals(3, history[2].revision)
+            assertEquals(
+                "Исходное знание.",
+                history[0].content
+            )
+            assertEquals(original.createdAt, history[2].createdAt)
+            assertEquals(revised.content, history[1].content)
+
+            assertTrue(reopenedMemory.list().isEmpty())
+            assertEquals(
+                1,
+                reopenedMemory.list(includeArchived = true).size
+            )
+
+            val restoredAgain = reopenedMemory.restore(original.memoryId)
+            assertEquals(4, restoredAgain.revision)
+            assertEquals(1, reopenedMemory.list().size)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun corruptedHistoryBlocksOnlyAffectedMemoryUpdates() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-blocked").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 3000L }
+
+            val affected = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Исходное воспоминание.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val unaffected = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "Независимое воспоминание.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            // Повреждённая запись относится к первому воспоминанию.
+            journal.appendText(
+                """{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","loggedAt":3001,"memoryId":"${affected.memoryId}"}""" +
+                    "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedMemory = ArgusMemory(ArgusEventLog(journal))
+
+            var updateBlocked = false
+
+            try {
+                reopenedMemory.revise(
+                    memoryId = affected.memoryId,
+                    content = "Попытка обновить повреждённую историю."
+                )
+            } catch (exception: IllegalStateException) {
+                updateBlocked = exception.message?.contains(
+                    "повреждена"
+                ) == true
+            }
+
+            assertTrue(
+                "Обновление воспоминания с повреждённой историей должно блокироваться.",
+                updateBlocked
+            )
+
+            // Другое воспоминание должно оставаться доступным.
+            val updatedUnaffected = reopenedMemory.revise(
+                memoryId = unaffected.memoryId,
+                content = "Независимое воспоминание обновлено."
+            )
+
+            assertEquals(2, updatedUnaffected.revision)
+            assertEquals(
+                "Независимое воспоминание обновлено.",
+                updatedUnaffected.content
+            )
+
+            var historyReadBlocked = false
+            try {
+                reopenedMemory.history(affected.memoryId)
+            } catch (_: IllegalStateException) {
+                historyReadBlocked = true
+            }
+
+            assertTrue(
+                "Повреждённая история не должна выдаваться как полная.",
+                historyReadBlocked
+            )
+            assertEquals(
+                2,
+                reopenedMemory.history(unaffected.memoryId).size
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun corruptedSnapshotDoesNotBlockOtherMemories() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-corrupt").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 2000L }
+
+            val first = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "Первое корректное воспоминание.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            // Добавляем синтаксически корректную JSON-строку
+            // с неполным набором полей воспоминания.
+            journal.appendText(
+                """{"schemaVersion":1,"recordType":"MEMORY_SNAPSHOT","loggedAt":2001,"memoryId":"broken"}""" +
+                    "\n",
+                Charsets.UTF_8
+            )
+
+            val second = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Второе корректное воспоминание.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            val items = reopenedMemory.list()
+
+            assertEquals(2, items.size)
+            assertTrue(items.any { it.memoryId == first.memoryId })
+            assertTrue(items.any { it.memoryId == second.memoryId })
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertTrue(diagnostics.hasInvalidMemorySnapshots)
+            assertEquals(
+                listOf(2),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+
+            assertFalse(diagnostics.hasMalformedRecords)
+            assertEquals(3, diagnostics.totalLines)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun revisionGapsAndDuplicatesAreRejected() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-sequence").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 5000L }
+
+            val gap = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "История с пропуском.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val duplicate = memory.remember(
+                type = ArgusMemoryType.EPISODIC,
+                content = "История с дубликатом.",
+                origin = ArgusMemoryOrigin.EXPERIMENT_RESULT
+            )
+
+            val lines = journal.readLines()
+
+            val gapLine = lines.first {
+                JSONObject(it).optString("memoryId") == gap.memoryId
+            }
+            val duplicateLine = lines.first {
+                JSONObject(it).optString("memoryId") == duplicate.memoryId
+            }
+
+            // Первая история получит ревизии 1 и 3.
+            val gapRecord = JSONObject(gapLine)
+                .put("revision", 3)
+                .put("content", "Искусственно создан пропуск ревизии.")
+
+            // Вторая история получит две ревизии с номером 1.
+            val duplicateRecord = JSONObject(duplicateLine)
+                .put("content", "Искусственно создан дубликат ревизии.")
+
+            journal.appendText(
+                gapRecord.toString() + "\n" +
+                    duplicateRecord.toString() + "\n",
+                Charsets.UTF_8
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var gapRejected = false
+            try {
+                reopenedMemory.history(gap.memoryId)
+            } catch (_: IllegalStateException) {
+                gapRejected = true
+            }
+
+            var duplicateRejected = false
+            try {
+                reopenedMemory.history(duplicate.memoryId)
+            } catch (_: IllegalStateException) {
+                duplicateRejected = true
+            }
+
+            assertTrue("Пропуск ревизии должен обнаруживаться.", gapRejected)
+            assertTrue("Дубликат ревизии должен обнаруживаться.", duplicateRejected)
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertTrue(diagnostics.hasInvalidMemoryHistories)
+            assertEquals(
+                setOf(gap.memoryId, duplicate.memoryId),
+                diagnostics.invalidMemoryHistoryIds.toSet()
+            )
+
+            // Ни одна из повреждённых историй не выдаётся как актуальная.
+            assertTrue(reopenedMemory.list(includeArchived = true).isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun concurrentSnapshotsCannotCreateDuplicateRevision() = runBlocking {
+        val directory = Files.createTempDirectory("argus-memory-concurrent").toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 6000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.STRATEGIC,
+                content = "Исходная ревизия.",
+                origin = ArgusMemoryOrigin.USER_STATEMENT,
+                evidence = "Пользователь подтвердил исходное состояние."
+            )
+
+            val firstCandidate = original.copy(
+                content = "Первый конкурентный вариант.",
+                updatedAt = original.updatedAt + 1,
+                revision = 2
+            )
+
+            val secondCandidate = original.copy(
+                content = "Второй конкурентный вариант.",
+                updatedAt = original.updatedAt + 1,
+                revision = 2
+            )
+
+            // Используем разные экземпляры журнала для одного файла.
+            val results = coroutineScope {
+                val first = async {
+                    try {
+                        ArgusEventLog(journal).appendSnapshot(firstCandidate)
+                        true
+                    } catch (_: IllegalArgumentException) {
+                        false
+                    }
+                }
+
+                val second = async {
+                    try {
+                        ArgusEventLog(journal).appendSnapshot(secondCandidate)
+                        true
+                    } catch (_: IllegalArgumentException) {
+                        false
+                    }
+                }
+
+                listOf(first.await(), second.await())
+            }
+
+            assertEquals(
+                "Только одна из двух конкурирующих ревизий должна сохраниться.",
+                1,
+                results.count { it }
+            )
+
+            val history = ArgusMemory(ArgusEventLog(journal))
+                .history(original.memoryId)
+
+            assertEquals(2, history.size)
+            assertEquals(listOf(1, 2), history.map { it.revision })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+}
