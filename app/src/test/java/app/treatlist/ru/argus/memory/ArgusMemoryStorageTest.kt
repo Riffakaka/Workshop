@@ -1730,4 +1730,65 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+    @Test
+    fun nonStringMemoryIdIsRejectedAsUnattributedCorruption() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-non-string-id"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 22000L }
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = "Проверка строкового типа идентификатора.",
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val originalLine = journal.readLines().single()
+            val alteredLine = originalLine.replace(
+                "\"memoryId\":\"${original.memoryId}\"",
+                "\"memoryId\":12345"
+            )
+
+            assertTrue(
+                "Тест должен заменить строковый memoryId числом.",
+                alteredLine != originalLine
+            )
+
+            journal.writeText(alteredLine + "\n", Charsets.UTF_8)
+
+            val reopenedLog = ArgusEventLog(journal)
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            var listBlocked = false
+            try {
+                reopenedMemory.list(includeArchived = true)
+            } catch (_: IllegalStateException) {
+                listBlocked = true
+            }
+
+            assertTrue(
+                "Снимок с нестроковым memoryId должен блокировать чтение памяти.",
+                listBlocked
+            )
+
+            val diagnostics = reopenedLog.readRecords()
+
+            assertEquals(
+                listOf(1),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+            assertTrue(diagnostics.invalidMemoryHistoryIds.isEmpty())
+            assertEquals(
+                listOf(1),
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
