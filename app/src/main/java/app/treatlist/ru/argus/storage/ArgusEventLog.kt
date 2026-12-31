@@ -926,6 +926,18 @@ class ArgusEventLog private constructor(
                                 recordTypeFields.singleOrNull()
                                     ?.decodedValue == "MEMORY_SNAPSHOT"
 
+                            val hasDuplicateRootFields = rootFields
+                                .groupingBy { it.name }
+                                .eachCount()
+                                .values
+                                .any { count -> count > 1 }
+
+                            if (isMemorySnapshot && hasDuplicateRootFields) {
+                                malformedLines.add(lineNumber)
+                                markInvalidMemorySnapshot(rootFields, lineNumber)
+                                continue
+                            }
+
                             val schemaVersion = schemaFields
                                 .singleOrNull()
                                 ?.takeIf { it.complete }
