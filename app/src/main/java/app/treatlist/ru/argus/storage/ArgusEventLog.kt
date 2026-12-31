@@ -675,7 +675,10 @@ class ArgusEventLog private constructor(
             ) ?: break
 
             index = skipWhitespace(keyEnd)
-            if (index >= source.length || source[index] != ':') break
+            if (index >= source.length || source[index] != ':') {
+                fields.add(RootJsonField(key, "", null, false))
+                break
+            }
             index = skipWhitespace(index + 1)
 
             if (index >= source.length) {
