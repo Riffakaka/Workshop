@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -589,6 +590,191 @@ class ArgusEventLog private constructor(
      * Записи с неизвестной версией схемы сохраняются
      * в результате чтения для будущей миграции.
      */
+
+    /**
+     * Поле непосредственно из корневого JSON-объекта.
+     * Список сохраняет повторяющиеся ключи.
+     */
+    private data class RootJsonField(
+        val name: String,
+        val rawValue: String,
+        val decodedValue: String?,
+        val complete: Boolean
+    )
+
+    /**
+     * Извлекает только поля корневого объекта.
+     *
+     * Разбор намеренно терпим к обрыву строки:
+     * незавершённое корневое строковое значение сохраняется,
+     * чтобы диагностика могла распознать оборванный recordType.
+     */
+    private fun extractRootJsonFields(source: String): List<RootJsonField> {
+        val fields = mutableListOf<RootJsonField>()
+
+        fun skipWhitespace(from: Int): Int {
+            var index = from
+            while (index < source.length && source[index].isWhitespace()) {
+                index++
+            }
+            return index
+        }
+
+        fun scanString(start: Int): Pair<Int, Boolean> {
+            var index = start + 1
+            var escaped = false
+
+            while (index < source.length) {
+                val char = source[index]
+                if (escaped) {
+                    escaped = false
+                } else {
+                    when (char) {
+                        '\\' -> escaped = true
+                        '"' -> return (index + 1) to true
+                    }
+                }
+                index++
+            }
+
+            return source.length to false
+        }
+
+        fun decodeString(raw: String, complete: Boolean): String? {
+            if (!raw.startsWith("\"")) return null
+
+            if (!complete) {
+                return raw.substring(1)
+            }
+
+            return try {
+                JSONTokener(raw).nextValue() as? String
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        var index = skipWhitespace(0)
+        if (index >= source.length || source[index] != '{') {
+            return emptyList()
+        }
+        index++
+
+        while (index < source.length) {
+            index = skipWhitespace(index)
+            if (index >= source.length || source[index] == '}') break
+            if (source[index] != '"') break
+
+            val keyStart = index
+            val (keyEnd, keyComplete) = scanString(keyStart)
+            if (!keyComplete) break
+
+            val key = decodeString(
+                source.substring(keyStart, keyEnd),
+                true
+            ) ?: break
+
+            index = skipWhitespace(keyEnd)
+            if (index >= source.length || source[index] != ':') break
+            index = skipWhitespace(index + 1)
+
+            if (index >= source.length) {
+                fields.add(RootJsonField(key, "", null, false))
+                break
+            }
+
+            val valueStart = index
+            var valueEnd = index
+            var valueComplete = false
+
+            when (source[index]) {
+                '"' -> {
+                    val result = scanString(index)
+                    valueEnd = result.first
+                    valueComplete = result.second
+                }
+
+                '{', '[' -> {
+                    val stack = mutableListOf<Char>()
+                    var inString = false
+                    var escaped = false
+                    var cursor = index
+
+                    while (cursor < source.length) {
+                        val char = source[cursor]
+
+                        if (inString) {
+                            if (escaped) {
+                                escaped = false
+                            } else {
+                                when (char) {
+                                    '\\' -> escaped = true
+                                    '"' -> inString = false
+                                }
+                            }
+                        } else {
+                            when (char) {
+                                '"' -> inString = true
+                                '{' -> stack.add('}')
+                                '[' -> stack.add(']')
+                                '}', ']' -> {
+                                    if (stack.lastOrNull() != char) break
+                                    stack.removeAt(stack.lastIndex)
+                                    if (stack.isEmpty()) {
+                                        cursor++
+                                        valueComplete = true
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                        cursor++
+                    }
+
+                    valueEnd = cursor
+                }
+
+                else -> {
+                    while (
+                        valueEnd < source.length &&
+                        source[valueEnd] != ',' &&
+                        source[valueEnd] != '}'
+                    ) {
+                        valueEnd++
+                    }
+                    while (
+                        valueEnd > valueStart &&
+                        source[valueEnd - 1].isWhitespace()
+                    ) {
+                        valueEnd--
+                    }
+                    valueComplete = valueEnd > valueStart
+                }
+            }
+
+            val rawValue = source.substring(valueStart, valueEnd)
+            fields.add(
+                RootJsonField(
+                    name = key,
+                    rawValue = rawValue,
+                    decodedValue = decodeString(rawValue, valueComplete),
+                    complete = valueComplete
+                )
+            )
+
+            index = skipWhitespace(valueEnd)
+            if (index >= source.length) break
+            if (source[index] == ',') {
+                index++
+                continue
+            }
+            if (source[index] == '}') break
+            break
+        }
+
+        return fields
+    }
+
     suspend fun readRecords(): ArgusLogReadResult {
         return withContext(Dispatchers.IO) {
             synchronized(FILE_LOCK) {
@@ -610,23 +796,19 @@ class ArgusEventLog private constructor(
                 val memorySnapshotsById = linkedMapOf<String, MutableList<ArgusMemoryItem>>()
                 val invalidMemoryHistoryIds = linkedSetOf<String>()
 
-                val malformedRecordTypePattern =
-                    Regex(""""recordType"\s*:\s*"([^"]*)"?""")
-                val memoryIdPattern =
-                    Regex(""""memoryId"\s*:\s*"([^"]+)"""")
-
-                val schemaVersionPattern =
-                    Regex(""""schemaVersion"\s*:\s*(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)""")
-
-                fun markInvalidMemorySnapshot(line: String, number: Int) {
+                fun markInvalidMemorySnapshot(
+                    rootFields: List<RootJsonField>,
+                    number: Int
+                ) {
                     invalidMemorySnapshotLines.add(number)
-                    val memoryIds = memoryIdPattern.findAll(line)
-                        .mapNotNull { match ->
-                            match.groupValues.getOrNull(1)
+
+                    val memoryIds = rootFields
+                        .filter { it.name == "memoryId" }
+                        .mapNotNull { field ->
+                            field.decodedValue
                                 ?.takeIf { it.isNotBlank() && it != "null" }
                         }
                         .distinct()
-                        .toList()
 
                     if (memoryIds.size == 1) {
                         invalidMemoryHistoryIds.add(memoryIds.single())
@@ -646,44 +828,56 @@ class ArgusEventLog private constructor(
                             val line = reader.readLine() ?: break
                             lineNumber++
 
+                            val rootFields = extractRootJsonFields(line)
+                            val rootRecordTypes = rootFields
+                                .filter { it.name == "recordType" }
+
                             if (line.isBlank()) {
                                 malformedLines.add(lineNumber)
-                                markInvalidMemorySnapshot(line, lineNumber)
+                                markInvalidMemorySnapshot(rootFields, lineNumber)
                                 continue
                             }
 
                             val record = try {
                                 JSONObject(line)
-                            } catch (exception: Exception) {
+                            } catch (_: Exception) {
                                 malformedLines.add(lineNumber)
 
-                                val possibleRecordTypes =
-                                    malformedRecordTypePattern.findAll(line)
-                                        .map { it.groupValues[1] }
-                                        .toList()
+                                val possibleRecordTypes = rootRecordTypes
+                                    .mapNotNull { it.decodedValue }
 
                                 val mayBeMemorySnapshot =
-                                    possibleRecordTypes.isEmpty() ||
+                                    rootRecordTypes.size != 1 ||
+                                        possibleRecordTypes.isEmpty() ||
                                         possibleRecordTypes.any { possibleRecordType ->
                                             "MEMORY_SNAPSHOT".startsWith(possibleRecordType) ||
                                                 possibleRecordType.startsWith("MEMORY_SNAPSHOT")
                                         }
 
                                 if (mayBeMemorySnapshot) {
-                                    markInvalidMemorySnapshot(line, lineNumber)
+                                    markInvalidMemorySnapshot(rootFields, lineNumber)
                                 }
                                 continue
                             }
 
-                            val isMemorySnapshot =
-                                record.optString("recordType") == "MEMORY_SNAPSHOT"
+                            val schemaFields = rootFields.filter {
+                                it.name == "schemaVersion"
+                            }
+                            val recordTypeFields = rootFields.filter {
+                                it.name == "recordType"
+                            }
+                            val loggedAtFields = rootFields.filter {
+                                it.name == "loggedAt"
+                            }
 
-                            val schemaVersion = schemaVersionPattern
-                                .findAll(line)
-                                .toList()
+                            val isMemorySnapshot =
+                                recordTypeFields.singleOrNull()
+                                    ?.decodedValue == "MEMORY_SNAPSHOT"
+
+                            val schemaVersion = schemaFields
                                 .singleOrNull()
-                                ?.groupValues
-                                ?.getOrNull(1)
+                                ?.takeIf { it.complete }
+                                ?.rawValue
                                 ?.let { rawValue ->
                                     try {
                                         BigDecimal(rawValue).intValueExact()
@@ -695,27 +889,44 @@ class ArgusEventLog private constructor(
                                 }
 
                             val hasRequiredFields =
-                                record.has("schemaVersion") &&
-                                record.has("recordType") &&
-                                record.has("loggedAt") &&
-                                schemaVersion != null
+                                schemaFields.size == 1 &&
+                                    recordTypeFields.size == 1 &&
+                                    loggedAtFields.size == 1 &&
+                                    record.has("schemaVersion") &&
+                                    record.has("recordType") &&
+                                    record.has("loggedAt") &&
+                                    schemaVersion != null
 
                             if (!hasRequiredFields) {
                                 malformedLines.add(lineNumber)
-                                if (isMemorySnapshot) {
-                                    markInvalidMemorySnapshot(line, lineNumber)
+                                if (
+                                    isMemorySnapshot ||
+                                    recordTypeFields.size != 1 ||
+                                    recordTypeFields.singleOrNull()?.decodedValue == null
+                                ) {
+                                    markInvalidMemorySnapshot(rootFields, lineNumber)
                                 }
                                 continue
                             }
 
-                            val version = schemaVersion ?: -1
+                            val version = schemaVersion
 
                             if (version != SCHEMA_VERSION) {
                                 unsupportedSchemaLines.add(lineNumber)
                                 if (isMemorySnapshot) {
-                                    markInvalidMemorySnapshot(line, lineNumber)
+                                    markInvalidMemorySnapshot(rootFields, lineNumber)
                                 }
                             } else if (isMemorySnapshot) {
+                                val memoryIdFields = rootFields.filter {
+                                    it.name == "memoryId"
+                                }
+
+                                if (memoryIdFields.size != 1) {
+                                    malformedLines.add(lineNumber)
+                                    markInvalidMemorySnapshot(rootFields, lineNumber)
+                                    continue
+                                }
+
                                 val memoryId = record.optString("memoryId")
                                     .takeIf { it.isNotBlank() && it != "null" }
 
@@ -725,7 +936,7 @@ class ArgusEventLog private constructor(
                                         .getOrPut(item.memoryId) { mutableListOf() }
                                         .add(item)
                                 } catch (_: Exception) {
-                                    markInvalidMemorySnapshot(line, lineNumber)
+                                    markInvalidMemorySnapshot(rootFields, lineNumber)
                                     memoryId?.let {
                                         invalidMemoryHistoryIds.add(it)
                                     }

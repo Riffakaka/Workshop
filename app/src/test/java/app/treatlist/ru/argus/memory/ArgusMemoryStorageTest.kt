@@ -1281,4 +1281,112 @@ class ArgusMemoryStorageTest {
         }
     }
 
+
+
+    @Test
+    fun jsonLikeTextInsideContentCannotMasqueradeAsRootFields() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-root-fields"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+            val memory = ArgusMemory(ArgusEventLog(journal)) { 18000L }
+
+            val content =
+                """Текст содержит "schemaVersion":1, "recordType":"EVENT" и "memoryId":"fake-id"."""
+
+            val original = memory.remember(
+                type = ArgusMemoryType.SEMANTIC,
+                content = content,
+                origin = ArgusMemoryOrigin.ARGUS_INFERENCE
+            )
+
+            val reopenedLog = ArgusEventLog(journal)
+            val diagnostics = reopenedLog.readRecords()
+            val reopenedMemory = ArgusMemory(reopenedLog)
+
+            assertTrue(
+                "Текст внутри content не должен создавать ложные ошибки.",
+                diagnostics.malformedLineNumbers.isEmpty()
+            )
+            assertEquals(
+                content,
+                reopenedMemory.history(original.memoryId).single().content
+            )
+            assertTrue(
+                "Ложный memoryId из текста не должен создавать историю.",
+                reopenedMemory.history("fake-id").isEmpty()
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun malformedEventContentCannotMasqueradeAsMemorySnapshot() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-false-record-type"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+
+            journal.writeText(
+                """{"schemaVersion":1,"recordType":"EVENT","loggedAt":1,"content":"текст с \"recordType\":\"MEMORY_SNAPSHOT\" и \"memoryId\":\"fake-id\""""",
+                Charsets.UTF_8
+            )
+
+            val diagnostics = ArgusEventLog(journal).readRecords()
+
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertTrue(
+                "Корневой тип EVENT не должен считаться снимком памяти.",
+                diagnostics.invalidMemorySnapshotLineNumbers.isEmpty()
+            )
+            assertTrue(
+                "Текстовое содержимое не должно создавать ложную блокировку.",
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers.isEmpty()
+            )
+            assertTrue(diagnostics.invalidMemoryHistoryIds.isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
+
+    @Test
+    fun duplicateRootRecordTypeIsRejectedAsAmbiguous() = runBlocking {
+        val directory = Files.createTempDirectory(
+            "argus-memory-duplicate-root-type"
+        ).toFile()
+
+        try {
+            val journal = File(directory, "argus-event-log.jsonl")
+
+            journal.writeText(
+                """{"schemaVersion":1,"recordType":"EVENT","recordType":"MEMORY_SNAPSHOT","loggedAt":1,"memoryId":"duplicate-id"}""",
+                Charsets.UTF_8
+            )
+
+            val diagnostics = ArgusEventLog(journal).readRecords()
+
+            assertEquals(listOf(1), diagnostics.malformedLineNumbers)
+            assertEquals(
+                listOf(1),
+                diagnostics.invalidMemorySnapshotLineNumbers
+            )
+            assertEquals(
+                listOf("duplicate-id"),
+                diagnostics.invalidMemoryHistoryIds
+            )
+            assertTrue(
+                diagnostics.unattributedInvalidMemorySnapshotLineNumbers.isEmpty()
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
